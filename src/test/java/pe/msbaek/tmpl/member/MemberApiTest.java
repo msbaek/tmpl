@@ -1,5 +1,6 @@
 package pe.msbaek.tmpl.member;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -20,7 +21,8 @@ class MemberApiTest {
     MockMvc mockMvc;
 
     @Test
-    void seed로_넣은_회원을_조회한다() throws Exception {
+    @DisplayName("@Sql seed로 넣은 회원을 조회한다")
+    void returnsMemberSeededBySqlScript() throws Exception {
         mockMvc.perform(get("/members/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
