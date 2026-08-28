@@ -10,3 +10,6 @@ spring:
     hibernate:
       ddl-auto: update
       open-in-view: false
+logging:
+  level:
+    p6spy: info
