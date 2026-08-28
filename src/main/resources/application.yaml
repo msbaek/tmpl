@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: tmpl
+  docker:
+    compose:
+      lifecycle-management: start_only
+      skip:
+        in-tests: false
+  jpa:
+    hibernate:
+      ddl-auto: update
+      open-in-view: false
