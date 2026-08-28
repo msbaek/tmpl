@@ -56,6 +56,24 @@ abstract class MemberRepositoryContractTest {
         assertThat(repository().findById(1L).orElseThrow().getName()).isEqualTo("명석백");
     }
 
+    /**
+     * Without this, an in-memory Map may alias its stored value into the caller's
+     * hands while JPA returns a detached copy - a divergence the fast loop would
+     * never notice. Failure injection: making InMemoryMemberRepository store and
+     * return the caller's instance turns this test red for that subclass only.
+     */
+    @Test
+    @DisplayName("조회 결과는 저장소가 들고 있는 객체가 아니라 스냅샷이다")
+    void returnsSnapshotRatherThanStoredInstance() {
+        Member saved = new Member(1L, "백명석");
+        repository().save(saved);
+
+        Member found = repository().findById(1L).orElseThrow();
+
+        assertThat(found).isNotSameAs(saved);
+        assertThat(repository().findById(1L).orElseThrow()).isNotSameAs(found);
+    }
+
     @Test
     @DisplayName("없는 id를 조회하면 빈 결과를 돌려준다")
     void returnsEmptyForUnknownId() {
