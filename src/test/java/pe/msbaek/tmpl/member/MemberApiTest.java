@@ -9,9 +9,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 /// Walking skeleton: real HTTP -> real app -> real docker MySQL.
 /// The approval locks the raw wire body (serialization, number format, field presence)
 /// instead of picking fields with jsonPath, so an unasserted field cannot drift silently.
@@ -25,23 +22,19 @@ class MemberApiTest {
     @Autowired
     MockMvc mockMvc;
 
+    private MemberApi memberApi() {
+        return new MemberApi(mockMvc);
+    }
+
     @Test
     @DisplayName("@Sql seed로 넣은 회원을 조회하면 응답 본문 전체가 승인된 와이어 포맷과 같다")
     void returnsMemberSeededBySqlScript() throws Exception {
-        String body = mockMvc.perform(get("/members/1"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        Approvals.verify(body);
+        Approvals.verify(memberApi().getMember(1L));
     }
 
     @Test
     @DisplayName("없는 id를 조회하면 404와 에러 본문을 돌려준다")
     void returnsNotFoundForUnknownId() throws Exception {
-        String body = mockMvc.perform(get("/members/999"))
-                .andExpect(status().isNotFound())
-                .andReturn().getResponse().getContentAsString();
-
-        Approvals.verify(body);
+        Approvals.verify(memberApi().getMemberExpectingNotFound(999L));
     }
 }
