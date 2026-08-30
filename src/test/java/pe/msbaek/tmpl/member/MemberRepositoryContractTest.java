@@ -9,6 +9,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 
+/// Test list (degenerate -> general). Lives with the code, not in a separate doc,
+/// so it is updated in the same commit as the test that checks it off.
+/// - [x] 계약 테스트는 트랜잭션 밖에서 실행된다 (guard)
+/// - [x] 없는 id를 조회하면 빈 결과를 돌려준다
+/// - [x] 저장한 회원을 id로 다시 찾는다
+/// - [x] 같은 id로 다시 저장하면 덮어쓴다
+/// - [x] 조회 결과는 저장소가 들고 있는 객체가 아니라 스냅샷이다
 /**
  * The contract both MemberRepository implementations must satisfy.
  * Runs outside a transaction on purpose: inside one, the persistence context
