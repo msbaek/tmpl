@@ -35,3 +35,7 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### ApprovalTests (approved.txt is the spec and is tracked; run artifacts are not)
+**/*.received.txt
+.approval_tests_temp/

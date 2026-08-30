@@ -1,17 +1,22 @@
 package pe.msbaek.tmpl.member;
 
+import org.approvaltests.Approvals;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+/// Walking skeleton: real HTTP -> real app -> real docker MySQL.
+/// The approval locks the raw wire body (serialization, number format, field presence)
+/// instead of picking fields with jsonPath, so an unasserted field cannot drift silently.
+/// Ids here are seeded by @Sql, so no Scrubber is needed; add a RegExScrubber once ids
+/// become generated.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Sql("/sql/members.sql")
@@ -21,11 +26,12 @@ class MemberApiTest {
     MockMvc mockMvc;
 
     @Test
-    @DisplayName("@Sql seed로 넣은 회원을 조회한다")
+    @DisplayName("@Sql seed로 넣은 회원을 조회하면 응답 본문 전체가 승인된 와이어 포맷과 같다")
     void returnsMemberSeededBySqlScript() throws Exception {
-        mockMvc.perform(get("/members/1"))
+        String body = mockMvc.perform(get("/members/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.name").value("백명석"));
+                .andReturn().getResponse().getContentAsString();
+
+        Approvals.verify(body);
     }
 }
