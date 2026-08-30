@@ -34,4 +34,14 @@ class MemberApiTest {
 
         Approvals.verify(body);
     }
+
+    @Test
+    @DisplayName("없는 id를 조회하면 404와 에러 본문을 돌려준다")
+    void returnsNotFoundForUnknownId() throws Exception {
+        String body = mockMvc.perform(get("/members/999"))
+                .andExpect(status().isNotFound())
+                .andReturn().getResponse().getContentAsString();
+
+        Approvals.verify(body);
+    }
 }
