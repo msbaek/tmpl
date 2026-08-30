@@ -6,8 +6,19 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 /// Skeleton-stage controller: procedural pass-through, no service layer.
-/// The transaction boundary lives here (OSIV is off) and DTO mapping finishes inside it,
-/// so any LAZY access is resolved before HttpMessageConverter runs outside the transaction.
+///
+/// Why the transaction boundary is here (OSIV is off), and what each part does:
+/// - Returning a DTO, not the entity, is what keeps JSON serialization safe: the converter
+///   runs after this method, outside any transaction, and a DTO holds plain values only.
+/// - @Transactional matters only once DTO mapping touches a LAZY association
+///   (e.g. member.getOrders()). Without a boundary the entity is already detached when
+///   findById returns, so that access throws LazyInitializationException. Member has no
+///   association yet, so removing the annotation today breaks nothing — it fixes the
+///   location of the boundary before EAGER workarounds can pile up.
+/// - readOnly = true does not affect LAZY loading (it works with true or false). It sets
+///   Hibernate FlushMode to MANUAL, so a value changed by mistake during a read
+///   (member.setName(...)) is not flushed at commit. That is the leak guard for read paths;
+///   write paths get an explicit save() rule plus a regression test in the same commit.
 @RestController
 public class MemberController {
 

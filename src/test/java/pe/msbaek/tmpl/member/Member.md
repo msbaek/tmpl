@@ -47,7 +47,25 @@ _(없음 — 저장소 계약 테스트 목록은 `MemberRepositoryContractTest.
 - 승인 대상은 **raw body** (`MemberApiTest.*.approved.txt`) — 재직렬화 없음. id가 시드
   고정값이라 Scrubber 불필요
 - 영속성 경계: `open-in-view: false` 명시, 트랜잭션 경계는 Controller
-  (`@Transactional(readOnly = true)`), DTO(`MemberResponse`) 매핑을 경계 안에서 종료
+  (`@Transactional(readOnly = true)`), DTO(`MemberResponse`) 매핑을 경계 안에서 종료.
+  세 장치는 각각 다른 것을 막는다 — 섞어서 이해하지 않는다:
+
+  | 장치 | 막는 것 | 지금(연관관계 없음) 효과 |
+  |---|---|---|
+  | DTO 반환 | JSON 직렬화(트랜잭션 밖, `HttpMessageConverter`)가 엔티티의 LAZY 필드에 닿는 것 | **실질 효과 있음** |
+  | `@Transactional` | DTO 매핑 중 LAZY 연관(`member.getOrders()`) 접근 시 `LazyInitializationException` — 경계 없으면 `findById` 반환 즉시 detached | 없음 — 제거해도 green. 경계 **위치**를 미리 확정하는 용도 |
+  | `readOnly = true` | 조회 중 실수로 바꾼 값이 커밋 시 dirty checking으로 flush되는 것 (FlushMode MANUAL). **LAZY 로딩과는 무관** — true/false 모두 로딩된다 | 없음 — 변경 코드가 없음 |
+
+  ```text
+  readOnly = false                          readOnly = true
+    member = findById(id)                     member = findById(id)
+    member.getOrders()   // 로딩 ✅            member.getOrders()   // 로딩 ✅
+    member.setName("x")  // 실수               member.setName("x")  // 실수
+    commit → UPDATE 실행                       commit → flush 없음
+  ```
+
+  쓰기 경로가 생기면 `readOnly`가 가드를 겸하지 못하므로, 명시적 `save()` 규율 + 누출
+  회귀 테스트를 경계와 **같은 커밋**에 넣는다.
 - 예외는 `web/GlobalExceptionHandler`(`@RestControllerAdvice`) 한 곳 — 404 본문도 raw 승인
 - profile: `inMemory`(RGB 빠른 루프) / `!inMemory`(docker MySQL, 기본)
 - 관통 확인: p6spy(`config/P6SpyDataSourceDecorator`, Boot 4는 스타터가 무동작이라
