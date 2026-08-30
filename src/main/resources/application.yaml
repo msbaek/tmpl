@@ -9,7 +9,11 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-      open-in-view: false
+    open-in-view: false
+decorator:
+  datasource:
+    p6spy:
+      enable-logging: true
 logging:
   level:
     p6spy: info

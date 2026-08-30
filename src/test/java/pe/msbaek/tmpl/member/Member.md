@@ -68,8 +68,10 @@ _(없음 — 저장소 계약 테스트 목록은 `MemberRepositoryContractTest.
   회귀 테스트를 경계와 **같은 커밋**에 넣는다.
 - 예외는 `web/GlobalExceptionHandler`(`@RestControllerAdvice`) 한 곳 — 404 본문도 raw 승인
 - profile: `inMemory`(RGB 빠른 루프) / `!inMemory`(docker MySQL, 기본)
-- 관통 확인: p6spy(`config/P6SpyDataSourceDecorator`, Boot 4는 스타터가 무동작이라
-  BeanPostProcessor로 직접 감쌈)로 실행 SQL을 본다
+- 관통 확인: p6spy 스타터(`gavlyukovskiy:p6spy-spring-boot-starter:1.12.1`,
+  `decorator.datasource.p6spy.enable-logging`) + `spy.properties`의 `PrettySqlFormatter`로
+  실행 SQL을 정렬된 형태로 본다. (Boot 4에서는 이 스타터가 조용히 무동작 —
+  `c692a4e`처럼 순정 p6spy + BeanPostProcessor로 감싼다)
 - 커밋: `85fc300`(skeleton) · `c692a4e`(p6spy) · `2c4eded`(raw 승인) · `f04dfa7`(경계·advice)
 
 ## 6. 진행 기록
@@ -87,9 +89,14 @@ _(RGB 사이클 없음)_
 - 계약 테스트 `MemberRepositoryContractTest`를 `InMemoryMemberRepositoryTest`(Spring 없음)와
   `MemberRepositoryImplTest`(`@DataJpaTest` + `@AutoConfigureTestDatabase(replace = NONE)`)
   양쪽에서 실행. 계약이 in-memory 어댑터의 참조 노출 버그(Map 객체 그대로 반환)를 잡았다
-- **Boot 4 실측**: abstract 부모의 `@Transactional(NOT_SUPPORTED)`는 상속된 테스트
-  메서드에 적용되지 않는다 — 제거해도 계약 4개가 전부 green. 그래서
-  `TestTransaction.isActive() == false`를 직접 단언하는 guard test를 뒀다.
+- **실측(Boot 3.5.16·4.1.1 동일 — Boot 버전 함정이 아니다)**: Spring은 테스트
+  트랜잭션 속성을 **테스트 메서드를 선언한 클래스**에서 찾는다. 그래서
+  - 자식의 `@DataJpaTest`가 가진 `@Transactional`은 부모에 선언된 계약 메서드에 닿지
+    않는다 → 부모의 `NOT_SUPPORTED`를 제거해도 아무 테스트도 red가 되지 않는다(조용함)
+  - 반대로 부모에 plain `@Transactional`을 두면 **적용된다** → guard test와 스냅샷 테스트가
+    red, round-trip 3개는 green(1차 캐시가 왕복을 가린다)
+  그래서 `TestTransaction.isActive() == false`를 직접 단언하는 guard test를 뒀다 —
+  round-trip 단언만으로는 이 불변조건을 잠글 수 없다.
   1차 캐시가 검증을 가리는 사례는 `MemberRepositoryImplTest.reloadsFromDatabaseAfterFlushAndClear`가
   **보여준다**(피하는 대신 단언)
 - 커밋: `50b942c` · `c8879b9` · `15afb34`

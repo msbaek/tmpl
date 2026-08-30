@@ -30,11 +30,16 @@ abstract class MemberRepositoryContractTest {
     abstract void cleanUp();
 
     /**
-     * Guards the annotation-location trap: Spring resolves transaction attributes
-     * from the class declaring the method, so @Transactional placed on a subclass
-     * is silently ignored and @DataJpaTest's rollback would come back. Failure
-     * injection: removing NOT_SUPPORTED above turns this test red (the other
-     * three stay green, which is why they cannot serve as the guard).
+     * Guards the annotation-location trap: Spring resolves the test transaction
+     * attribute from the class declaring the test method. Measured on Boot 3.5.16
+     * and 4.1.1 alike (not a Boot-version trap):
+     * - @DataJpaTest's @Transactional sits on the subclass, so it never reaches the
+     *   methods declared here — removing NOT_SUPPORTED above changes nothing (silent).
+     * - A plain @Transactional put on this parent DOES apply: this guard and the
+     *   snapshot test go red, the round-trip tests stay green (which is why the
+     *   round-trips cannot serve as the guard).
+     * NOT_SUPPORTED stays as the declared intent at the only location that would
+     * take effect if someone later adds a transaction here.
      */
     @Test
     @DisplayName("계약 테스트는 트랜잭션 밖에서 실행된다")
