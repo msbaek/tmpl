@@ -1,0 +1,42 @@
+# tmpl — msbaek-tdd 플러그인 web-app 규약의 실행 가능한 정본
+
+[msbaek-claude-plugins](https://github.com/msbaek/msbaek-claude-plugins)의 msbaek-tdd 플러그인이
+references(web-app-skeleton / web-app-persistence / web-app-finish)로 **산문으로 서술하는** web-app 규약을,
+이 저장소는 **실행 가능한 Java 코드로 보여준다**. 플러그인 문서와 실측이 어긋나는 지점(어노테이션 위치,
+Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
+
+- Spring Boot 3.5.16 · Java 21 · Gradle (플러그인 기본 스택과 일치)
+- 예제 도메인: `GET /members/{id}` 하나만 다루는 Walking Skeleton — 규약을 보여주는 데 필요한 최소 크기
+
+## 실행
+
+```bash
+./gradlew test          # docker MySQL 필요 (spring-boot-docker-compose가 compose.yaml로 기동)
+```
+
+`inMemory` profile 테스트(`MemberInMemoryApiTest`, `InMemoryMemberRepositoryTest`)는 docker 없이도 돈다.
+
+## 이 코드가 보여주는 규약
+
+| 규약 | 코드 |
+|---|---|
+| Walking Skeleton — 실제 HTTP → 실제 앱 → 실제 DB의 가장 얇은 슬라이스 | `MemberController` → `MemberRepository`(port) → `MemberRepositoryImpl`(JPA adapter) |
+| raw body 승인 테스트 — 재직렬화 없이 wire format 그대로 승인 | `MemberApiTest` + `*.approved.txt` |
+| Protocol Driver + Test Data Builder DSL | `MemberApi`, `MemberBuilder` |
+| profile 스위칭 — 코드 경로 특수화 없이 어댑터만 교체 | `@Profile("inMemory")` / `@Profile("!inMemory")` |
+| 저장소 계약 테스트 — JPA·in-memory 어댑터 동등성 | `MemberRepositoryContractTest` + 두 하위 클래스 |
+| 영속성 경계 — OSIV off, Controller 트랜잭션 경계, DTO 반환, `readOnly` | `MemberController` 헤더 주석과 `Member.md` §5 |
+| 테스트 목록은 코드와 같은 파일에 — `///` 체크리스트 | `MemberRepositoryContractTest` 상단 |
+| 실행 SQL 관찰 — p6spy + 정렬 포매터 | `spy.properties`, `PrettySqlFormatter` |
+
+## 정본 문서
+
+`src/test/java/pe/msbaek/tmpl/member/Member.md` — 플러그인의 `/tdd web-app` 템플릿 문서 **샘플**.
+8단계 절차의 어느 단계가 어느 코드·커밋에 해당하는지 매핑하고, 실측 결과
+(예: Spring TestContext가 테스트 트랜잭션 속성을 **메서드를 선언한 클래스**에서 찾는다 —
+Boot 3.5.16·4.1.1 동일)를 기록한다. 체크박스는 실제 상태만 반영한다.
+
+## 판정 기준
+
+이 저장소에 무엇을 넣을지는 다른 예제 프로젝트가 아니라 **플러그인 references**로 판정한다.
+플러그인이 폐기한 규약(주석 토글 Fake 스위칭, printer-only 승인, JUnit High Level Test 등)은 넣지 않는다.
