@@ -75,7 +75,7 @@ _(없음)_
 
   쓰기 경로가 생기면 `readOnly`가 가드를 겸하지 못하므로, 명시적 `save()` 규율 + 누출
   회귀 테스트를 경계와 **같은 커밋**에 넣는다.
-- 404는 `web/GlobalExceptionHandler`(`@RestControllerAdvice`)가 만든다. 숫자가 아닌 id의 400은 Spring Boot의 ProblemDetail advice가 만든다. 두 본문은 ProblemDetail 형식이고 모두 raw 승인한다.
+- 404는 `web/GlobalExceptionHandler`(`@RestControllerAdvice`)가 만든다. 숫자가 아닌 id의 400은 Spring Boot의 ProblemDetail advice가 만든다. 두 본문은 ProblemDetail 형식이다. 두 본문은 raw 승인한다.
 - profile: 실제 DB 실행은 `local` profile을 사용한다(docker compose, `ddl-auto: update`, SQL 로깅). `inMemory`(RGB 빠른 루프)는 DB 관련 auto-configuration을 제외한다. profile이 없으면 docker compose, schema 관리, SQL 로깅이 없다.
 - 관통 확인: p6spy 스타터(`gavlyukovskiy:p6spy-spring-boot-starter:1.12.1`,
   `decorator.datasource.p6spy.enable-logging`) + `spy.properties`의 `PrettySqlFormatter`로
@@ -112,13 +112,15 @@ _(없음)_
 
 ### 7. 적대적 리뷰
 
+- 이 샘플은 7단계 실행 조건(high 기어 또는 폭발 반경(blast radius) high-stakes)에 해당하지 않는다. 7단계는 저자의 결정으로 실행했다(2026-12-18).
 - 리뷰 기준점: `0743146..bd73bc0` diff의 `src/`
 - 결과: critical 0건, major 5건, minor 10건
+- Minor 중 정정한 항목은 `replace = NONE` 주석, `member.setName(...)` 예시, `MemberInMemoryApiTest`의 profile 차이 주석, `MemberBuilder` 주석, p6spy 커밋 목록의 `f34e145`, `build.gradle`의 중복 `tasks.named('test')` 블록이다. 나머지 Minor는 아래 "처리하지 않은 항목"에 있다.
 - 사용자 결정(2026-12-18): M1~M4는 수정한다. M5는 수용한다. Minor는 사실과 다른 주석·문서만 정정한다.
 
 | Major | 지적 | 처리 | 테스트·파일 |
 |---|---|---|---|
-| M1 | `inMemory` profile이 DataSource를 생성하고 docker MySQL에 의존했다. | 수정 | `application-inMemory.yaml`이 DB 관련 auto-configuration을 제외한다. 테스트 `MemberInMemoryApiTest.inMemoryContextHasNoDataSource`. docker 없는 실행: `DOCKER_HOST=unix:///nonexistent/docker.sock ./gradlew test --tests '*InMemory*'` |
+| M1 | `inMemory` profile이 DataSource를 생성하고 docker MySQL에 의존했다. | 수정 | `application-inMemory.yaml`이 DB 관련 auto-configuration을 제외한다. 테스트 `MemberInMemoryApiTest.inMemoryContextHasNoDataSource`. docker 없는 실행: `DOCKER_HOST=unix:///nonexistent/docker.sock ./gradlew test --tests '*InMemory*' --rerun-tasks`. `DefaultProfileSettingsTest.defaultSettingsDoNotStartDockerCompose`가 compose 비활성을 고정한다. |
 | M2 | OSIV off 설정이 적용됐는지 검증하는 테스트가 없었다. | 수정 | `PersistenceBoundaryTest.openEntityManagerInViewIsDisabled` |
 | M3 | 오류 응답 본문 형식이 하나가 아니었다. 404는 자체 형식(`{"message":...}`)이었다. 숫자가 아닌 id의 400은 MockMvc에서 빈 본문이었다. | 수정(ProblemDetail로 통일) | `MemberApiTest.returnsBadRequestForNonNumericId`, `DefaultProfileSettingsTest.defaultSettingsEnableProblemDetails` |
 | M4 | 개발용 설정(`ddl-auto: update`, p6spy SQL 로깅, docker compose)이 기본 설정에 있었다. | 수정(`local` profile로 분리) | `application-local.yaml`. `DefaultProfileSettingsTest`의 기본 설정 테스트 4개(`defaultSettingsDoNotManageSchema`, `defaultSettingsDoNotLogSql`, `defaultSettingsKeepOsivOff`, `defaultSettingsDoNotStartDockerCompose`). `PersistenceBoundaryTest.localProfileLetsHibernateUpdateSchema` |
@@ -141,6 +143,8 @@ _(없음)_
 - 검증 공백: 두 저장소 구현은 null id에서 다르게 동작한다(`NullPointerException` 대 JPA 예외).
 - 검증 공백: 스냅샷 계약은 identity만 검사한다. `snapshotOf`는 생성자 인자만 복사하므로 생성자 밖에서 추가된 field를 in-memory 어댑터가 누락해도 탐지되지 않는다.
 - 검증 공백: 404 경로의 in-memory API 테스트가 없다.
+- 검증 공백: `runsOutsideTransaction`은 `InMemoryMemberRepositoryTest`에서 실패할 수 없다(TestContext가 없다).
+- 검증 공백: Controller의 `@Transactional(readOnly = true)`를 제거해도 전체 테스트가 통과한다.
 - 코드 스멜: `web.GlobalExceptionHandler`가 기능 패키지 `member`를 import한다.
 - 코드 스멜: 예외 메시지가 응답 detail로 client에 반환된다.
 - 코드 스멜: `MemberRepository.save`와 `InMemoryMemberRepository.clear()`에는 production 호출처가 없다.
@@ -153,8 +157,8 @@ _(없음)_
 
 - Spring은 테스트 트랜잭션 속성을 테스트 메서드를 선언한 클래스에서 찾는다. 상세는 진행 기록 `5. JPA Repository` 절에 있다.
 - 1차 캐시가 round-trip 검증을 가린다. 상세는 진행 기록 `5. JPA Repository` 절에 있다.
-- profile 이름이 `inMemory`라도 auto-configuration을 제외하지 않으면 DataSource auto-configuration이 동작한다. 7단계 수정 전 `inMemory` 테스트는 DataSource를 생성했다. 그때는 docker compose도 기본 설정에서 켜져 있어 compose MySQL이 기동됐다.
-- `inMemory` profile에는 TransactionManager가 없다. 그래서 Spring Boot가 트랜잭션 관리를 활성화하지 않고 Controller의 `@Transactional`이 적용되지 않는다. `inMemory` 테스트는 트랜잭션 경계를 검증하지 않는다.
-- ApprovalTests는 첫 실패 실행에서 빈 `.approved.txt`를 생성한다. 응답 본문이 비어 있으면 재실행이 그 빈 파일과 비교해 통과한다. 그래서 재실행 전에 그 파일을 삭제하거나 확인한다.
+- profile 이름이 `inMemory`라도 auto-configuration을 제외하지 않으면 DataSource auto-configuration이 동작한다. 7단계 수정 전 `inMemory` 테스트는 DataSource를 생성했다. 그때는 docker compose도 기본 설정에서 켜져 있었다. 그래서 compose MySQL이 기동됐다.
+- `inMemory` profile에는 TransactionManager가 없다. 그래서 Spring Boot는 트랜잭션 관리를 활성화하지 않는다. Controller의 `@Transactional`은 적용되지 않는다. `inMemory` 테스트는 트랜잭션 경계를 검증하지 않는다.
+- diff 도구 reporter(`GenericDiffReporter`)는 첫 실패 실행에서 빈 `.approved.txt`를 생성한다. 응답 본문이 비어 있으면 재실행이 그 빈 파일과 비교해 통과한다. 그래서 재실행 전에 그 파일을 삭제하거나 확인한다.
 - p6spy 스타터는 기본값으로 bound value를 포함한 SQL을 로깅한다(`enable-logging` 기본값 true). 그래서 기본 설정이 이 값을 명시적으로 끈다.
 - `spring-boot-docker-compose`는 classpath에 있으면 기본으로 활성화된다. 그래서 기본 설정이 끄고 `local` profile이 켠다.

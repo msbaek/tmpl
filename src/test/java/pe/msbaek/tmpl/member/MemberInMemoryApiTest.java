@@ -25,7 +25,7 @@ import static pe.msbaek.tmpl.member.MemberBuilder.aMember;
 /// TransactionManager, Spring Data repository or p6spy decorator. Without a TransactionManager
 /// Spring Boot does not enable transaction management, so MemberController's
 /// @Transactional(readOnly = true) is not applied here. This test therefore does not exercise
-/// the transaction boundary; the real-DB tests under the local profile do.
+/// the transaction boundary; the real-DB tests under the local profile run through it, but no test asserts it.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("inMemory")
