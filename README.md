@@ -14,7 +14,9 @@ Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 ./gradlew test          # docker MySQL 필요 (spring-boot-docker-compose가 compose.yaml로 기동)
 ```
 
-`inMemory` profile 테스트(`MemberInMemoryApiTest`, `InMemoryMemberRepositoryTest`)는 docker 없이도 돈다.
+`InMemoryMemberRepositoryTest`는 Spring context를 생성하지 않으므로 docker 없이 실행된다.
+`MemberInMemoryApiTest`는 `inMemory` profile의 `@SpringBootTest`다. 테스트에서도 docker compose 기동을 생략하지 않으므로
+(`spring.docker.compose.skip.in-tests: false`) 이 테스트는 docker가 필요하다.
 
 ## 사용 방식
 
@@ -34,7 +36,7 @@ Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 | Protocol Driver + Test Data Builder DSL | `MemberApi`, `MemberBuilder` |
 | profile 스위칭 — 코드 경로 특수화 없이 어댑터만 교체 | `@Profile("inMemory")` / `@Profile("!inMemory")` |
 | 저장소 계약 테스트 — JPA·in-memory 어댑터 동등성 | `MemberRepositoryContractTest` + 두 하위 클래스 |
-| 영속성 경계 — OSIV off, Controller 트랜잭션 경계, DTO 반환, `readOnly` | `MemberController` 헤더 주석과 `Member.md` §5 |
+| 영속성 경계 — OSIV off, Controller 트랜잭션 경계, DTO 반환, `readOnly` | `MemberController` 헤더 주석과 `Member.md` 진행 기록의 "3. Walking Skeleton" |
 | 테스트 목록은 코드와 같은 파일에 — `///` 체크리스트 | `MemberRepositoryContractTest` 상단 |
 | 실행 SQL 관찰 — p6spy + 정렬 포매터 | `spy.properties`, `PrettySqlFormatter` |
 
