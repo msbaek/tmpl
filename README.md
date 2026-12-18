@@ -5,7 +5,8 @@ references(web-app-skeleton / web-app-persistence / web-app-finish)로 **산문�
 이 저장소는 **실행 가능한 Java 코드로 보여준다**. 플러그인 문서와 실측이 어긋나는 지점(어노테이션 위치,
 Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 
-- Spring Boot 3.5.16 · Java 25 · Gradle (플러그인 기본 스택은 Java 21이다)
+- Spring Boot 3.5.16 · Java 25 · Gradle
+- Gradle toolchain은 로컬에 설치된 JDK 25를 사용한다. toolchain 자동 다운로드 저장소는 설정하지 않았다.
 - 예제 도메인: `GET /members/{id}` 하나만 다루는 Walking Skeleton — 규약을 보여주는 데 필요한 최소 크기
 
 ## 실행
@@ -15,8 +16,8 @@ Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 ```
 
 `InMemoryMemberRepositoryTest`는 Spring context를 생성하지 않으므로 docker 없이 실행된다.
-`MemberInMemoryApiTest`는 `inMemory` profile의 `@SpringBootTest`다. 테스트에서도 docker compose 기동을 생략하지 않으므로
-(`spring.docker.compose.skip.in-tests: false`) 이 테스트는 docker가 필요하다.
+`MemberInMemoryApiTest`는 `inMemory` profile의 `@SpringBootTest`다.
+테스트에서도 docker compose 기동을 생략하지 않으므로(`spring.docker.compose.skip.in-tests: false`) 이 테스트는 docker가 필요하다.
 
 ## 사용 방식
 

@@ -42,10 +42,10 @@ _(없음)_
 - 2단계 인수 테스트 셋업 — _(미도입 — Gherkin이 없으므로 `.feature`도 없다. 대표 시나리오는 3단계의 JUnit 관통
   테스트가 대신한다. 도메인 규칙이 생기면 `/cucumber-acceptance`로 셋업하고 `MemberApi`
   Protocol Driver에 Steps를 위임한다.)_
-- 4단계 테스트 구현 — _(RGB 사이클 없음)_. 저장소 계약 테스트 목록은 `MemberRepositoryContractTest.java` 상단 `///` 체크리스트가
+- 4단계 테스트 구현 — _(RGB 사이클 없음)_ 저장소 계약 테스트 목록은 `MemberRepositoryContractTest.java` 상단 `///` 체크리스트가
   정본이다.
-- 7단계 적대적 리뷰 — 미수행. 기어가 low다. 조회 전용 pass-through는 폭발 반경(blast radius) high-stakes 영역이 아니다.
-- 8단계 하드닝 게이트 — 미수행. 이 샘플에서는 CRAP·DRY 분석, `/system-wide-refactoring`, mutation을 실행하지 않았다.
+- 7단계 적대적 리뷰 — 미수행. 7단계는 high 기어 또는 폭발 반경(blast radius) high-stakes일 때 실행한다. 이 샘플의 기어는 low다. 조회 전용 pass-through는 high-stakes 영역이 아니다.
+- 8단계 하드닝 게이트 — 미수행. 이 문서의 이전 판은 7·8단계가 없는 구 템플릿 형식이었다. 저장소에는 하드닝 게이트(CRAP·DRY 분석, `/system-wide-refactoring`, mutation)의 제안이나 실행 기록이 없다.
 
 ### 3. Walking Skeleton
 
