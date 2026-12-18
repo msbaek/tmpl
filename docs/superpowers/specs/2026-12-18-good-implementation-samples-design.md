@@ -184,7 +184,7 @@ Phase 0 → Phase 2 반영 경로:
 ## 8. Constraints
 
 - 플러그인이 폐기한 규약(주석 토글 Fake 스위칭, printer-only 승인, JUnit High Level Test)은 넣지 않는다.
-- Spring Boot 3.5.16, Java 21, Gradle을 유지한다.
+- Spring Boot 3.5.16, Java 25, Gradle을 유지한다. Java는 2026-12-18에 21에서 25로 변경했다(사용자 결정, 개발 기기에 JDK 21이 없다).
 - 기대값 수치는 `example-cart.md`의 예제만 사용한다. 예제가 없는 경계 조건은 사용자에게 계산을 요청한다.
 - vault 인용은 원문 대조를 마친 문장만 사용한다.
 - R/G/B agent가 수행하는 커밋은 플러그인 `references/commit-style.md`를 따른다. 그 외 커밋(문서·설정)은 작은 단위로 하고 body에 Why를 기록한다.

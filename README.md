@@ -5,7 +5,7 @@ references(web-app-skeleton / web-app-persistence / web-app-finish)로 **산문�
 이 저장소는 **실행 가능한 Java 코드로 보여준다**. 플러그인 문서와 실측이 어긋나는 지점(어노테이션 위치,
 Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 
-- Spring Boot 3.5.16 · Java 21 · Gradle (플러그인 기본 스택과 일치)
+- Spring Boot 3.5.16 · Java 25 · Gradle (플러그인 기본 스택은 Java 21이다)
 - 예제 도메인: `GET /members/{id}` 하나만 다루는 Walking Skeleton — 규약을 보여주는 데 필요한 최소 크기
 
 ## 실행
