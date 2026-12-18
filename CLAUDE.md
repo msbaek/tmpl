@@ -8,6 +8,9 @@
 ## 명령
 
 - `./gradlew test`는 전체 테스트를 실행한다. docker MySQL이 필요하다(spring-boot-docker-compose가 `compose.yaml`로 기동한다).
+- 실제 DB를 사용하는 테스트는 `local` profile(`@ActiveProfiles("local")`)을 사용한다. `application-local.yaml`이 docker compose 기동, `ddl-auto: update`, p6spy SQL 로깅을 설정한다.
+- `bootRun`은 `./gradlew bootRun --args='--spring.profiles.active=local'`로 실행한다.
+- 기본 설정(`application.yaml`)에는 schema 관리와 SQL 로깅이 없다.
 - `InMemoryMemberRepositoryTest`는 Spring context를 생성하지 않는다. 이 테스트는 docker 없이 실행된다.
 - `MemberInMemoryApiTest`는 `inMemory` profile의 `@SpringBootTest`다. `inMemory` profile 테스트는 docker 없이 실행된다. `application-inMemory.yaml`이 DB 관련 auto-configuration과 docker compose 기동을 제외한다.
 - `bash scripts/verify-index.sh`는 기법 색인의 파일 링크와 커밋 링크를 검증한다. 인자로 다른 markdown 파일을 지정할 수 있다.

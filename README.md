@@ -13,7 +13,13 @@ Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 
 ```bash
 ./gradlew test          # docker MySQL 필요 (spring-boot-docker-compose가 compose.yaml로 기동)
+./gradlew bootRun --args='--spring.profiles.active=local'
 ```
+
+실제 DB를 사용하는 테스트는 `local` profile(`@ActiveProfiles("local")`)을 사용한다.
+`application-local.yaml`이 docker compose 기동, `ddl-auto: update`, p6spy SQL 로깅을 설정한다.
+`bootRun`은 `./gradlew bootRun --args='--spring.profiles.active=local'`로 실행한다.
+기본 설정(`application.yaml`)에는 schema 관리와 SQL 로깅이 없다.
 
 `InMemoryMemberRepositoryTest`는 Spring context를 생성하지 않으므로 docker 없이 실행된다.
 `MemberInMemoryApiTest`는 `inMemory` profile의 `@SpringBootTest`다.

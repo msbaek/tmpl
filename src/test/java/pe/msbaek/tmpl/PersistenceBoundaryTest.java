@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.orm.jpa.support.OpenEntityManagerInViewInterceptor;
+import org.springframework.test.context.ActiveProfiles;
 
 /// Pins the persistence boundary: the design assumes Open Session In View (OSIV) is off,
 /// so lazy loading outside the @Transactional boundary must fail instead of silently querying.
@@ -16,6 +17,7 @@ import org.springframework.orm.jpa.support.OpenEntityManagerInViewInterceptor;
 /// Spring Boot registers OpenEntityManagerInViewInterceptor only while OSIV is on,
 /// so the absence of that bean proves `spring.jpa.open-in-view: false` took effect.
 @SpringBootTest
+@ActiveProfiles("local")
 class PersistenceBoundaryTest {
 
     @Autowired
