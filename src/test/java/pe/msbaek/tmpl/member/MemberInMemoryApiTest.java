@@ -19,7 +19,7 @@ import static pe.msbaek.tmpl.member.MemberBuilder.aMember;
 /// Same endpoint as MemberApiTest, driven by the in-memory adapter. The two tests differ
 /// in the active profile and in how data is seeded (@Sql there, repository.save here).
 /// The inMemory profile also loads application-inMemory.yaml, which excludes the DataSource,
-/// JPA and p6spy auto-configurations and docker compose, so this test runs without docker.
+/// JPA and p6spy auto-configurations; docker compose is off by default, so this test runs without docker.
 /// The controller code is the same under both profiles; only the repository adapter bean differs.
 @SpringBootTest
 @AutoConfigureMockMvc

@@ -1,9 +1,11 @@
 # local profile: development-only settings for bootRun and real-DB tests.
-# Starts the docker MySQL from compose.yaml (also in tests), lets Hibernate update the schema,
+# Turns docker compose on (it is off in application.yaml) and starts the docker MySQL from
+# compose.yaml, also in tests; lets Hibernate update the schema;
 # and logs every SQL statement with bound values through p6spy.
 spring:
   docker:
     compose:
+      enabled: true
       lifecycle-management: start_only
       skip:
         in-tests: false

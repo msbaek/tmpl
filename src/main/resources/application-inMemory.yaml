@@ -1,9 +1,8 @@
 # inMemory profile: InMemoryMemberRepository replaces the JPA adapter, so no database is needed.
-# Exclude every auto-configuration that creates or decorates a DataSource, and skip docker compose.
+# Excludes the DataSource, Hibernate JPA, Spring Data JPA repository and p6spy decorator
+# auto-configurations. The last three are conditional on a DataSource bean and are listed
+# as defense in depth. Docker compose is off by default in application.yaml.
 spring:
-  docker:
-    compose:
-      enabled: false
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration

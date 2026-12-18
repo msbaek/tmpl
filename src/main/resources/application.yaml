@@ -1,7 +1,12 @@
 # Defaults for every environment. Development-only settings live in application-local.yaml.
+# spring-boot-docker-compose is on the test and bootRun classpath and is enabled unless turned off,
+# so compose stays off here and only the local profile turns it on.
 spring:
   application:
     name: tmpl
+  docker:
+    compose:
+      enabled: false
   jpa:
     open-in-view: false
   mvc:
