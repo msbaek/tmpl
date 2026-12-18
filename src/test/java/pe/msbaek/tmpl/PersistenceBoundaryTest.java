@@ -14,9 +14,10 @@ import org.springframework.test.context.ActiveProfiles;
 /// Pins the persistence boundary: the design assumes Open Session In View (OSIV) is off,
 /// so lazy loading outside the @Transactional boundary must fail instead of silently querying.
 /// This test exists because the key once sat under `spring.jpa.hibernate.open-in-view`,
-/// where Spring ignores it, and the whole suite still passed (commits 85fc300..f34e145).
-/// Spring Boot registers OpenEntityManagerInViewInterceptor only while OSIV is on,
-/// so the absence of that bean proves `spring.jpa.open-in-view: false` took effect.
+/// where Spring ignores it (introduced in 85fc300, fixed in f34e145), and no test asserted the setting.
+/// In a servlet web application context, Spring Boot registers OpenEntityManagerInViewInterceptor
+/// only while OSIV is on, so in that context the absence of the bean proves
+/// `spring.jpa.open-in-view: false` took effect.
 /// The same defect class applies to `spring.jpa.hibernate.ddl-auto` in application-local.yaml:
 /// the shared compose MySQL already holds the tables, so a mis-nested key would go unnoticed.
 /// HibernateProperties is the bound value Spring Boot passes to Hibernate as hbm2ddl.auto.

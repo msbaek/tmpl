@@ -35,9 +35,6 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
-}
-
-tasks.named('test') {
 	testLogging {
 		showStandardStreams = true
 	}

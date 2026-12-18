@@ -16,8 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 ///   association yet, so removing the annotation today breaks nothing — it fixes the
 ///   location of the boundary before EAGER workarounds can pile up.
 /// - readOnly = true does not affect LAZY loading (it works with true or false). It sets
-///   Hibernate FlushMode to MANUAL, so a value changed by mistake during a read
-///   (member.setName(...)) is not flushed at commit. That is the leak guard for read paths;
+///   Hibernate FlushMode to MANUAL, so a value changed by mistake during a read is not
+///   flushed at commit. Member has no setter today; this matters once a write path makes
+///   the entity mutable (e.g. member.setName(...)). That is the leak guard for read paths;
 ///   write paths get an explicit save() rule plus a regression test in the same commit.
 @RestController
 public class MemberController {

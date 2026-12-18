@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 
-/// Test list (degenerate -> general). Lives with the code, not in a separate doc,
-/// so it is updated in the same commit as the test that checks it off.
+/// Test list (degenerate -> general). It lives in the same file as the tests it lists,
+/// not in a separate doc.
 /// - [x] 계약 테스트는 트랜잭션 밖에서 실행된다 (guard)
 /// - [x] 없는 id를 조회하면 빈 결과를 돌려준다
 /// - [x] 저장한 회원을 id로 다시 찾는다

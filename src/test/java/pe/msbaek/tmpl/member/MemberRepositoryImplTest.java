@@ -14,9 +14,13 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * replace = NONE keeps the docker MySQL from compose.yaml in play; without it
- * Boot silently swaps in an embedded database and the contract would be proven
- * against a engine we never ship.
+ * replace = NONE states that this test always runs against the docker MySQL from compose.yaml.
+ * Observed on Boot 3.5.16: with the attribute removed, the default Replace.NON_TEST keeps
+ * the same DataSource, because it treats a Docker Compose connection as a test database,
+ * and every test in this class still passes against MySQL.
+ * The attribute is kept so the choice does not depend on how the DataSource is created:
+ * NON_TEST replaces a DataSource it does not recognize as a test database, and this project
+ * has no embedded database on the classpath.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)

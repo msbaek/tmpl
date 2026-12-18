@@ -28,12 +28,12 @@ class MemberApi {
         return getProblem(id, HttpStatus.NOT_FOUND);
     }
 
-    /// The raw id goes into the path variable as is, so a value that is not a number reaches the server.
+    /// The raw id is expanded into the URI template and encoded, so a value that is not a number reaches the server.
     String getMemberExpectingBadRequest(String rawId) throws Exception {
         return getProblem(rawId, HttpStatus.BAD_REQUEST);
     }
 
-    /// Error responses are ProblemDetail (RFC 9457), so their content type is pinned here.
+    /// The 404 and 400 these helpers request are ProblemDetail (RFC 9457), so their content type is pinned here.
     private String getProblem(Object id, HttpStatus expected) throws Exception {
         return bodyOf(getMember(id, expected)
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)));

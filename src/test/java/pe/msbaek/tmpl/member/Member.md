@@ -8,7 +8,7 @@
 > 이 문서의 절 구성은 플러그인의 현행 Web App 템플릿(8단계)과 같다.
 >
 > 체크박스는 **실제 상태**를 반영한다 — 도메인 규칙이 없는 skeleton이라 1·2·4는
-> 의도적으로 비어 있다. 7·8의 미수행 사유는 진행 기록에 적었다.
+> 의도적으로 비어 있다. 8의 미수행 사유는 진행 기록에 적었다.
 
 ## 전체적인 절차
 - [ ] 1. 앵커 작성 (규칙 + 예제 검산표 + 미확정)
@@ -17,7 +17,7 @@
 - [ ] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
 - [x] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
 - [x] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
-- [ ] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
+- [x] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
 - [ ] 8. 하드닝 게이트 (① CRAP·DRY 분석 → ② /system-wide-refactoring → ③ mutation 대표 파일 1개 — 제안만, 실행은 사용자 결정)
 
 ## 규칙
@@ -35,7 +35,7 @@ _(없음)_
 
 ## 진행 기록
 
-기어: low
+기어: mid (2026-12-18, 7단계 수정부터)
 
 미수행 단계:
 
@@ -44,7 +44,6 @@ _(없음)_
   Protocol Driver에 Steps를 위임한다.)_
 - 4단계 테스트 구현 — _(RGB 사이클 없음)_ 저장소 계약 테스트 목록은 `MemberRepositoryContractTest.java` 상단 `///` 체크리스트가
   정본이다.
-- 7단계 적대적 리뷰 — 미수행. 7단계는 high 기어 또는 폭발 반경(blast radius) high-stakes일 때 실행한다. 이 샘플의 기어는 low다. 조회 전용 pass-through는 high-stakes 영역이 아니다.
 - 8단계 하드닝 게이트 — 미수행. 이 문서의 이전 판은 7·8단계가 없는 구 템플릿 형식이었다. 저장소에는 하드닝 게이트(CRAP·DRY 분석, `/system-wide-refactoring`, mutation)의 제안이나 실행 기록이 없다.
 
 ### 3. Walking Skeleton
@@ -64,6 +63,8 @@ _(없음)_
   | `@Transactional` | DTO 매핑 중 LAZY 연관(`member.getOrders()`) 접근 시 `LazyInitializationException` — 경계 없으면 `findById` 반환 즉시 detached | 없음 — 제거해도 green. 경계 **위치**를 미리 확정하는 용도 |
   | `readOnly = true` | 조회 중 실수로 바꾼 값이 커밋 시 dirty checking으로 flush되는 것 (FlushMode MANUAL). **LAZY 로딩과는 무관** — true/false 모두 로딩된다 | 없음 — 변경 코드가 없음 |
 
+  `Member`에는 setter가 없다. 아래 예시의 `member.setName("x")`는 쓰기 경로가 생겨 entity가 변경 가능해진 경우를 가정한다.
+
   ```text
   readOnly = false                          readOnly = true
     member = findById(id)                     member = findById(id)
@@ -74,13 +75,13 @@ _(없음)_
 
   쓰기 경로가 생기면 `readOnly`가 가드를 겸하지 못하므로, 명시적 `save()` 규율 + 누출
   회귀 테스트를 경계와 **같은 커밋**에 넣는다.
-- 예외는 `web/GlobalExceptionHandler`(`@RestControllerAdvice`) 한 곳 — 404 본문도 raw 승인
-- profile: `inMemory`(RGB 빠른 루프) / `!inMemory`(docker MySQL, 기본)
+- 404는 `web/GlobalExceptionHandler`(`@RestControllerAdvice`)가 만든다. 숫자가 아닌 id의 400은 Spring Boot의 ProblemDetail advice가 만든다. 두 본문은 ProblemDetail 형식이고 모두 raw 승인한다.
+- profile: 실제 DB 실행은 `local` profile을 사용한다(docker compose, `ddl-auto: update`, SQL 로깅). `inMemory`(RGB 빠른 루프)는 DB 관련 auto-configuration을 제외한다. profile이 없으면 docker compose, schema 관리, SQL 로깅이 없다.
 - 관통 확인: p6spy 스타터(`gavlyukovskiy:p6spy-spring-boot-starter:1.12.1`,
   `decorator.datasource.p6spy.enable-logging`) + `spy.properties`의 `PrettySqlFormatter`로
-  실행 SQL을 정렬된 형태로 본다. (Boot 4에서는 이 스타터가 조용히 무동작 —
+  실행 SQL을 정렬된 형태로 본다. SQL 로깅은 `local` profile에서만 켜진다(`application-local.yaml`). (Boot 4에서는 이 스타터가 조용히 무동작 —
   [c692a4e](https://github.com/msbaek/tmpl/commit/c692a4e)처럼 순정 p6spy + BeanPostProcessor로 감싼다)
-- 커밋: [85fc300](https://github.com/msbaek/tmpl/commit/85fc300)(skeleton) · [c692a4e](https://github.com/msbaek/tmpl/commit/c692a4e)(p6spy) · [2c4eded](https://github.com/msbaek/tmpl/commit/2c4eded)(raw 승인) · [f04dfa7](https://github.com/msbaek/tmpl/commit/f04dfa7)(경계·advice)
+- 커밋: [85fc300](https://github.com/msbaek/tmpl/commit/85fc300)(skeleton) · [c692a4e](https://github.com/msbaek/tmpl/commit/c692a4e)(p6spy) · [f34e145](https://github.com/msbaek/tmpl/commit/f34e145)(starter 기반 구성과 OSIV 키 위치 정정) · [2c4eded](https://github.com/msbaek/tmpl/commit/2c4eded)(raw 승인) · [f04dfa7](https://github.com/msbaek/tmpl/commit/f04dfa7)(경계·advice)
 
 ### 5. JPA Repository
 
@@ -109,7 +110,51 @@ _(없음)_
 - Test Data Builder `MemberBuilder.aMember()` — 관심 있는 속성만 명시
 - 커밋: [9ca1809](https://github.com/msbaek/tmpl/commit/9ca1809)
 
+### 7. 적대적 리뷰
+
+- 리뷰 기준점: `0743146..bd73bc0` diff의 `src/`
+- 결과: critical 0건, major 5건, minor 10건
+- 사용자 결정(2026-12-18): M1~M4는 수정한다. M5는 수용한다. Minor는 사실과 다른 주석·문서만 정정한다.
+
+| Major | 지적 | 처리 | 테스트·파일 |
+|---|---|---|---|
+| M1 | `inMemory` profile이 DataSource를 생성하고 docker MySQL에 의존했다. | 수정 | `application-inMemory.yaml`이 DB 관련 auto-configuration을 제외한다. 테스트 `MemberInMemoryApiTest.inMemoryContextHasNoDataSource`. docker 없는 실행: `DOCKER_HOST=unix:///nonexistent/docker.sock ./gradlew test --tests '*InMemory*'` |
+| M2 | OSIV off 설정이 적용됐는지 검증하는 테스트가 없었다. | 수정 | `PersistenceBoundaryTest.openEntityManagerInViewIsDisabled` |
+| M3 | 오류 응답 본문 형식이 하나가 아니었다. 404는 자체 형식(`{"message":...}`)이었다. 숫자가 아닌 id의 400은 MockMvc에서 빈 본문이었다. | 수정(ProblemDetail로 통일) | `MemberApiTest.returnsBadRequestForNonNumericId`, `DefaultProfileSettingsTest.defaultSettingsEnableProblemDetails` |
+| M4 | 개발용 설정(`ddl-auto: update`, p6spy SQL 로깅, docker compose)이 기본 설정에 있었다. | 수정(`local` profile로 분리) | `application-local.yaml`. `DefaultProfileSettingsTest`의 기본 설정 테스트 4개(`defaultSettingsDoNotManageSchema`, `defaultSettingsDoNotLogSql`, `defaultSettingsKeepOsivOff`, `defaultSettingsDoNotStartDockerCompose`). `PersistenceBoundaryTest.localProfileLetsHibernateUpdateSchema` |
+| M5 | 테스트와 `bootRun`이 같은 compose MySQL database를 사용한다. 테스트 실행은 개발 DB의 `member` 데이터를 삭제한다. | 수용 | 플러그인 `web-app-skeleton.md`가 `compose.yaml` 하나를 `bootRun`과 테스트가 공유하도록 규정한다. |
+
+- M3의 두 오류 본문은 새 오류 계약이다. 이 계약은 저자의 확인을 기다린다.
+- 두 오류 응답의 content type은 `application/problem+json`이다. `MemberApi`의 오류 helper가 이를 단언한다.
+- 승인된 본문:
+
+  ```text
+  # MemberApiTest.returnsNotFoundForUnknownId.approved.txt
+  {"type":"about:blank","title":"Not Found","status":404,"detail":"회원을 찾을 수 없습니다: id=999","instance":"/members/999"}
+  # MemberApiTest.returnsBadRequestForNonNumericId.approved.txt
+  {"type":"about:blank","title":"Bad Request","status":400,"detail":"Failed to convert 'id' with value: 'abc'","instance":"/members/abc"}
+  ```
+
+처리하지 않은 항목:
+
+- 검증 공백: 계약 테스트의 정리는 `@AfterEach`에서만 실행된다. `MemberApiTest`가 남기는 시드 행은 계약 테스트의 fixture와 같다.
+- 검증 공백: 두 저장소 구현은 null id에서 다르게 동작한다(`NullPointerException` 대 JPA 예외).
+- 검증 공백: 스냅샷 계약은 identity만 검사한다. `snapshotOf`는 생성자 인자만 복사하므로 생성자 밖에서 추가된 field를 in-memory 어댑터가 누락해도 탐지되지 않는다.
+- 검증 공백: 404 경로의 in-memory API 테스트가 없다.
+- 코드 스멜: `web.GlobalExceptionHandler`가 기능 패키지 `member`를 import한다.
+- 코드 스멜: 예외 메시지가 응답 detail로 client에 반환된다.
+- 코드 스멜: `MemberRepository.save`와 `InMemoryMemberRepository.clear()`에는 production 호출처가 없다.
+- 코드 스멜: `PrettySqlFormatter`는 Hibernate `internal` 패키지에 의존하고 테스트가 없다.
+- M1~M4 수정 리뷰: `DefaultProfileSettingsTest`는 정확한 key 철자만 검사한다.
+- M1~M4 수정 리뷰: `inMemory` 테스트는 트랜잭션 경계를 검증하지 않는다.
+- M1~M4 수정 리뷰: 애플리케이션 handler와 Spring MVC 예외 처리가 처리하지 않는 예외(처리되지 않은 RuntimeException)는 ProblemDetail이 아닌 오류 본문(servlet container의 `/error` dispatch 경로)을 받는다.
+
 ## 배움 로그
 
 - Spring은 테스트 트랜잭션 속성을 테스트 메서드를 선언한 클래스에서 찾는다. 상세는 진행 기록 `5. JPA Repository` 절에 있다.
 - 1차 캐시가 round-trip 검증을 가린다. 상세는 진행 기록 `5. JPA Repository` 절에 있다.
+- profile 이름이 `inMemory`라도 auto-configuration을 제외하지 않으면 DataSource auto-configuration이 동작한다. 7단계 수정 전 `inMemory` 테스트는 DataSource를 생성했다. 그때는 docker compose도 기본 설정에서 켜져 있어 compose MySQL이 기동됐다.
+- `inMemory` profile에는 TransactionManager가 없다. 그래서 Spring Boot가 트랜잭션 관리를 활성화하지 않고 Controller의 `@Transactional`이 적용되지 않는다. `inMemory` 테스트는 트랜잭션 경계를 검증하지 않는다.
+- ApprovalTests는 첫 실패 실행에서 빈 `.approved.txt`를 생성한다. 응답 본문이 비어 있으면 재실행이 그 빈 파일과 비교해 통과한다. 그래서 재실행 전에 그 파일을 삭제하거나 확인한다.
+- p6spy 스타터는 기본값으로 bound value를 포함한 SQL을 로깅한다(`enable-logging` 기본값 true). 그래서 기본 설정이 이 값을 명시적으로 끈다.
+- `spring-boot-docker-compose`는 classpath에 있으면 기본으로 활성화된다. 그래서 기본 설정이 끄고 `local` profile이 켠다.

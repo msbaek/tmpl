@@ -11,6 +11,10 @@ import pe.msbaek.tmpl.member.MemberNotFoundException;
 /// Handlers return ProblemDetail (RFC 9457), the same body format Spring uses for its own errors.
 /// Spring MVC's own exceptions (e.g. a path variable that does not convert, 400) are not handled here:
 /// spring.mvc.problemdetails.enabled: true registers Spring Boot's ProblemDetailsExceptionHandler for them.
+/// That advice is ordered before this class (@Order(0); this class has no @Order),
+/// so a handler for one of those exceptions here would have no effect.
+/// Customizing them means extending ResponseEntityExceptionHandler, which replaces Boot's advice
+/// (Boot registers it only while no ResponseEntityExceptionHandler bean exists).
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 

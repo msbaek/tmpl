@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 /// Walking skeleton: MockMvc request -> real app -> real docker MySQL.
 /// MockMvc calls the DispatcherServlet without a servlet container or network: there is no
 /// container /error dispatch, so an error body is exactly what the exception handlers write.
-/// The approval locks the raw wire body (serialization, number format, field presence)
+/// The approval locks the raw response body (serialization, number format, field presence)
 /// instead of picking fields with jsonPath, so an unasserted field cannot drift silently.
 /// Ids here are seeded by @Sql, so no Scrubber is needed; add a RegExScrubber once ids
 /// become generated.

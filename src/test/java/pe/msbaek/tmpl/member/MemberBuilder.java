@@ -1,8 +1,9 @@
 package pe.msbaek.tmpl.member;
 
-/// Test Data Builder: tests name only the attributes they care about; the rest are
-/// sensible defaults. As Member grows, new attributes get a default here and existing
-/// tests keep compiling.
+/// Test Data Builder: a test names only the attributes it cares about; the rest are defaults.
+/// Its only caller today is MemberInMemoryApiTest, which sets both attributes.
+/// MemberApiTest seeds with @Sql, and the contract tests construct Member directly.
+/// As Member grows, a new attribute gets a default here, and callers that do not set it keep compiling.
 class MemberBuilder {
 
     private Long id = 1L;

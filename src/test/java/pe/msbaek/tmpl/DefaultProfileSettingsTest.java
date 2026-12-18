@@ -11,7 +11,10 @@ import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
 
 /// Pins what a project copied from this sample ships with no profile active:
-/// no docker compose, no schema management, no SQL logging, OSIV off and ProblemDetail error bodies.
+/// no docker compose, no schema management, no SQL logging, OSIV off,
+/// and ProblemDetail bodies for errors produced by Spring MVC's exception handling.
+/// Application @ExceptionHandlers (GlobalExceptionHandler) return ProblemDetail themselves.
+/// An exception that neither handles (an uncaught RuntimeException) is not covered.
 /// Development-only settings live in application-local.yaml,
 /// which real-DB tests activate with @ActiveProfiles("local").
 /// This test reads application.yaml directly instead of starting a Spring context:
@@ -58,7 +61,7 @@ class DefaultProfileSettingsTest {
     }
 
     @Test
-    @DisplayName("기본 설정은 오류 응답을 ProblemDetail 형식으로 만든다")
+    @DisplayName("기본 설정은 Spring MVC 예외 처리가 만드는 오류 응답을 ProblemDetail 형식으로 만든다")
     void defaultSettingsEnableProblemDetails() {
         assertThat(String.valueOf(defaults.getProperty("spring.mvc.problemdetails.enabled")))
                 .isEqualTo("true");
