@@ -20,7 +20,12 @@ import static pe.msbaek.tmpl.member.MemberBuilder.aMember;
 /// in the active profile and in how data is seeded (@Sql there, repository.save here).
 /// The inMemory profile also loads application-inMemory.yaml, which excludes the DataSource,
 /// JPA and p6spy auto-configurations; docker compose is off by default, so this test runs without docker.
-/// The controller code is the same under both profiles; only the repository adapter bean differs.
+/// The controller code is the same under both profiles. The contexts differ in more than the
+/// repository adapter bean: under inMemory there is no DataSource, EntityManagerFactory,
+/// TransactionManager, Spring Data repository or p6spy decorator. Without a TransactionManager
+/// Spring Boot does not enable transaction management, so MemberController's
+/// @Transactional(readOnly = true) is not applied here. This test therefore does not exercise
+/// the transaction boundary; the real-DB tests under the local profile do.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("inMemory")

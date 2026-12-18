@@ -13,7 +13,6 @@ Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 
 ```bash
 ./gradlew test          # docker MySQL 필요 (spring-boot-docker-compose가 compose.yaml로 기동)
-./gradlew bootRun --args='--spring.profiles.active=local'
 ```
 
 실제 DB를 사용하는 테스트는 `local` profile(`@ActiveProfiles("local")`)을 사용한다.
@@ -40,14 +39,14 @@ docker compose는 `local` profile에서만 기동한다.
 
 | 규약 | 코드 |
 |---|---|
-| Walking Skeleton — 실제 HTTP → 실제 앱 → 실제 DB의 가장 얇은 슬라이스 | `MemberController` → `MemberRepository`(port) → `MemberRepositoryImpl`(JPA adapter) |
+| Walking Skeleton — MockMvc 요청 → 실제 앱 → 실제 docker MySQL의 가장 얇은 슬라이스 | `MemberController` → `MemberRepository`(port) → `MemberRepositoryImpl`(JPA adapter) |
 | raw body 승인 테스트 — 재직렬화 없이 wire format 그대로 승인 | `MemberApiTest` + `*.approved.txt` |
 | Protocol Driver + Test Data Builder DSL | `MemberApi`, `MemberBuilder` |
-| profile 스위칭 — 코드 경로 특수화 없이 어댑터만 교체 | `@Profile("inMemory")` / `@Profile("!inMemory")` |
+| profile 스위칭 — 어댑터를 profile로 교체하고 `inMemory` profile은 DB auto-configuration도 제외 | `@Profile("inMemory")` / `@Profile("!inMemory")`, `application-inMemory.yaml` |
 | 저장소 계약 테스트 — JPA·in-memory 어댑터 동등성 | `MemberRepositoryContractTest` + 두 하위 클래스 |
 | 영속성 경계 — OSIV off, Controller 트랜잭션 경계, DTO 반환, `readOnly` | `MemberController` 헤더 주석과 `Member.md` 진행 기록의 "3. Walking Skeleton" |
 | 테스트 목록은 코드와 같은 파일에 — `///` 체크리스트 | `MemberRepositoryContractTest` 상단 |
-| 실행 SQL 관찰 — p6spy + 정렬 포매터 | `spy.properties`, `PrettySqlFormatter` |
+| 실행 SQL 관찰 — p6spy + 정렬 포매터. SQL 로깅은 `local` profile에서만 켜진다 | `spy.properties`, `PrettySqlFormatter`, `application-local.yaml` |
 
 파일·커밋 단위 색인은 [`docs/technique-index.md`](docs/technique-index.md)에 있다.
 
