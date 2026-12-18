@@ -1,0 +1,42 @@
+# 기법 색인
+
+이 문서는 기법이 적용된 파일과 그 기법이 도입된 커밋의 목록이다.
+새 기능을 구현하기 전에 해당 기법의 파일을 읽고 같은 형태로 구현한다.
+
+## 코드에 남는 기법
+
+- "기법"은 msbaek-tdd 플러그인 web-app 규약의 기법 이름이다.
+- "무엇을 보여주는가"는 그 파일들이 기법을 어떤 형태로 구현하는지 요약한다.
+- "파일"은 HEAD에서 그 기법을 보여주는 파일이다.
+- "도입 커밋"은 그 기법이 처음 적용된 커밋이고, 각 파일이 처음 생성된 커밋과 다를 수 있다.
+- "플러그인 정본"은 그 기법을 서술하는 msbaek-tdd 플러그인 references 파일이다.
+
+| 기법 | 무엇을 보여주는가 | 파일 | 도입 커밋 | 플러그인 정본 |
+|---|---|---|---|---|
+| Walking Skeleton | `GET /members/{id}` 하나로 실제 HTTP → 실제 앱 → 실제 DB(docker MySQL)를 관통하는 가장 얇은 슬라이스를 구성한다. | [`MemberController.java`](../src/main/java/pe/msbaek/tmpl/member/MemberController.java), [`MemberRepository.java`](../src/main/java/pe/msbaek/tmpl/member/MemberRepository.java), [`MemberRepositoryImpl.java`](../src/main/java/pe/msbaek/tmpl/member/MemberRepositoryImpl.java), [`compose.yaml`](../compose.yaml) | [85fc300](https://github.com/msbaek/tmpl/commit/85fc300) | `web-app-skeleton.md` |
+| 실행 SQL 관찰 | p6spy와 정렬 포매터로 실행 SQL을 정렬된 형태로 로깅한다. | [`spy.properties`](../src/main/resources/spy.properties), [`config/PrettySqlFormatter.java`](../src/main/java/pe/msbaek/tmpl/config/PrettySqlFormatter.java) | [c692a4e](https://github.com/msbaek/tmpl/commit/c692a4e) | `web-app-skeleton.md` |
+| raw body 승인 테스트 | 응답 본문을 재직렬화 없이 wire format 그대로 승인 파일과 비교한다. | [`MemberApiTest.java`](../src/test/java/pe/msbaek/tmpl/member/MemberApiTest.java), [`MemberApiTest.returnsMemberSeededBySqlScript.approved.txt`](../src/test/java/pe/msbaek/tmpl/member/MemberApiTest.returnsMemberSeededBySqlScript.approved.txt) | [2c4eded](https://github.com/msbaek/tmpl/commit/2c4eded) | `web-app-skeleton.md` |
+| 영속성 경계(OSIV off, Controller 트랜잭션, DTO 반환)와 전역 예외 처리 | `open-in-view: false`를 명시하고 Controller의 `@Transactional(readOnly = true)` 경계 안에서 DTO 매핑을 종료하며 예외는 `@RestControllerAdvice` 한 곳에서 처리한다. | [`MemberController.java`](../src/main/java/pe/msbaek/tmpl/member/MemberController.java), [`web/GlobalExceptionHandler.java`](../src/main/java/pe/msbaek/tmpl/web/GlobalExceptionHandler.java), [`application.yaml`](../src/main/resources/application.yaml) | [85fc300](https://github.com/msbaek/tmpl/commit/85fc300) (`open-in-view: false`), [f04dfa7](https://github.com/msbaek/tmpl/commit/f04dfa7) (트랜잭션 경계·advice) | `web-app-persistence.md` |
+| 포트 + 3계층 repository, profile 전환 | 포트 `MemberRepository`의 구현을 `@Profile`로 JPA 어댑터와 in-memory 어댑터 사이에서 교체하고 호출 코드 경로는 변경하지 않는다. | [`MemberRepository.java`](../src/main/java/pe/msbaek/tmpl/member/MemberRepository.java), [`MemberRepositoryImpl.java`](../src/main/java/pe/msbaek/tmpl/member/MemberRepositoryImpl.java), [`MemberRepositoryJpa.java`](../src/main/java/pe/msbaek/tmpl/member/MemberRepositoryJpa.java), [`InMemoryMemberRepository.java`](../src/main/java/pe/msbaek/tmpl/member/InMemoryMemberRepository.java), [`MemberInMemoryApiTest.java`](../src/test/java/pe/msbaek/tmpl/member/MemberInMemoryApiTest.java) | [50b942c](https://github.com/msbaek/tmpl/commit/50b942c) | `web-app-skeleton.md` |
+| 저장소 계약 테스트 | 하나의 계약 테스트를 JPA 어댑터와 in-memory 어댑터 양쪽에서 실행해 두 구현의 동등성을 검증한다. | [`MemberRepositoryContractTest.java`](../src/test/java/pe/msbaek/tmpl/member/MemberRepositoryContractTest.java), [`InMemoryMemberRepositoryTest.java`](../src/test/java/pe/msbaek/tmpl/member/InMemoryMemberRepositoryTest.java), [`MemberRepositoryImplTest.java`](../src/test/java/pe/msbaek/tmpl/member/MemberRepositoryImplTest.java) | [c8879b9](https://github.com/msbaek/tmpl/commit/c8879b9), [15afb34](https://github.com/msbaek/tmpl/commit/15afb34) | `web-app-finish.md` |
+| Protocol Driver | HTTP 상호작용을 한 클래스에 모으고 테스트는 `memberApi().getMember(1L)` 형태로 호출한다. | [`MemberApi.java`](../src/test/java/pe/msbaek/tmpl/member/MemberApi.java) | [9ca1809](https://github.com/msbaek/tmpl/commit/9ca1809) | `web-app-finish.md` |
+| Test Data Builder | `MemberBuilder.aMember()`로 테스트에 관련된 속성만 명시해 테스트 데이터를 만든다. | [`MemberBuilder.java`](../src/test/java/pe/msbaek/tmpl/member/MemberBuilder.java) | [9ca1809](https://github.com/msbaek/tmpl/commit/9ca1809) | `web-app-finish.md` |
+
+## 문서에 남는 절차
+
+| 절차 | 무엇을 보여주는가 | 파일 | 도입 커밋 |
+|---|---|---|---|
+| 템플릿 문서 샘플 | `/tdd web-app` 템플릿 문서의 8단계 절차가 어느 코드·커밋에 해당하는지 표시하고 체크박스는 실제 상태만 반영한다. | [`Member.md`](../src/test/java/pe/msbaek/tmpl/member/Member.md) | [b75591c](https://github.com/msbaek/tmpl/commit/b75591c) |
+| 테스트 목록 `///` 체크리스트 | 테스트 목록을 코드와 같은 파일 상단에 두고 테스트를 통과시키는 커밋에서 함께 체크한다. | [`MemberRepositoryContractTest.java`](../src/test/java/pe/msbaek/tmpl/member/MemberRepositoryContractTest.java) | [b75591c](https://github.com/msbaek/tmpl/commit/b75591c) |
+
+## 아직 샘플이 없는 것
+
+아래 항목은 샘플이 없으므로 플러그인 skill을 직접 따른다.
+
+- 인수 테스트(`.feature` + Four Layer): `/cucumber-acceptance`를 따른다.
+- 도메인 규칙이 있는 RGB 사이클: `/tdd-rgb`를 따른다.
+- 경계 식별 기록(bounded context·aggregate·repository): 샘플이 없다.
+
+## 색인 갱신 규칙
+
+샘플을 추가·이동·삭제하는 커밋이 `origin/main`에 반영된 뒤 색인을 갱신하고 `bash scripts/verify-index.sh`를 실행한다.
