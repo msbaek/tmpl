@@ -61,6 +61,9 @@ check pushed_commit_passes 0 "0 files, 1 commits, 0 failed" bash "$script" "$f"
 f="$(write_fixture unknown "[c]($commit_url/0000000)")"
 check unknown_commit_fails 1 "MISSING COMMIT: 0000000" bash "$script" "$f"
 
+f="$(write_fixture malformed "[c]($commit_url/85fc3g0)")"
+check malformed_commit_fails 1 "MALFORMED COMMIT: $commit_url/85fc3g0" bash "$script" "$f"
+
 f="$(write_fixture duplicates "[a]($readme) [b]($readme)
 [c]($commit_url/85fc300) [d]($commit_url/85fc300)")"
 check duplicates_counted_once 0 "1 files, 1 commits, 0 failed" bash "$script" "$f"
