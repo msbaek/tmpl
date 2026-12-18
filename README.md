@@ -16,6 +16,15 @@ Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 
 `inMemory` profile 테스트(`MemberInMemoryApiTest`, `InMemoryMemberRepositoryTest`)는 docker 없이도 돈다.
 
+## 사용 방식
+
+| 대상 | 방식 |
+|---|---|
+| 신규 프로젝트 | 이 저장소를 복사해 시작한다. `CLAUDE.md`와 샘플이 함께 복사된다. |
+| 기존 프로젝트 | 플러그인 references가 인용하는 GitHub URL로 이 저장소를 참조한다. |
+
+복사 방법에 따라 커밋 히스토리가 유지되지 않으므로 커밋은 GitHub URL로 참조한다.
+
 ## 이 코드가 보여주는 규약
 
 | 규약 | 코드 |
@@ -29,10 +38,13 @@ Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 | 테스트 목록은 코드와 같은 파일에 — `///` 체크리스트 | `MemberRepositoryContractTest` 상단 |
 | 실행 SQL 관찰 — p6spy + 정렬 포매터 | `spy.properties`, `PrettySqlFormatter` |
 
+파일·커밋 단위 색인은 [`docs/technique-index.md`](docs/technique-index.md)에 있다.
+
 ## 정본 문서
 
 `src/test/java/pe/msbaek/tmpl/member/Member.md` — 플러그인의 `/tdd web-app` 템플릿 문서 **샘플**.
-8단계 절차의 어느 단계가 어느 코드·커밋에 해당하는지 매핑하고, 실측 결과
+플러그인 현행 템플릿의 8단계 절차(앵커 → 인수 셋업 → Walking Skeleton → RGB → JPA → DSL →
+적대적 리뷰 → 하드닝 게이트)의 어느 단계가 어느 코드·커밋에 해당하는지 매핑하고, 실측 결과
 (예: Spring TestContext가 테스트 트랜잭션 속성을 **메서드를 선언한 클래스**에서 찾는다 —
 Boot 3.5.16·4.1.1 동일)를 기록한다. 체크박스는 실제 상태만 반영한다.
 

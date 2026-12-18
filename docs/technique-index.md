@@ -31,12 +31,13 @@
 
 ## 아직 샘플이 없는 것
 
-아래 항목은 샘플이 없으므로 플러그인 skill을 직접 따른다.
+아래 항목은 샘플이 없다. 대응하는 플러그인 skill이 있는 항목은 그 skill을 직접 따른다.
 
 - 인수 테스트(`.feature` + Four Layer): `/cucumber-acceptance`를 따른다.
 - 도메인 규칙이 있는 RGB 사이클: `/tdd-rgb`를 따른다.
-- 경계 식별 기록(bounded context·aggregate·repository): 샘플이 없다.
+- 경계 식별 기록(bounded context·aggregate·repository): 대응하는 플러그인 skill이 아직 없다.
 
 ## 색인 갱신 규칙
 
 샘플을 추가·이동·삭제하는 커밋이 `origin/main`에 반영된 뒤 색인을 갱신하고 `bash scripts/verify-index.sh`를 실행한다.
+파일 참조는 title 없는 상대 경로 markdown 링크로 작성한다. 커밋 참조는 GitHub 커밋 URL로 작성한다. 검증 스크립트는 링크를 텍스트로 추출하므로 code span과 code block 안에는 markdown 링크 문법을 작성하지 않는다.
