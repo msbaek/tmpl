@@ -17,7 +17,8 @@ Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 
 `InMemoryMemberRepositoryTest`는 Spring context를 생성하지 않으므로 docker 없이 실행된다.
 `MemberInMemoryApiTest`는 `inMemory` profile의 `@SpringBootTest`다.
-테스트에서도 docker compose 기동을 생략하지 않으므로(`spring.docker.compose.skip.in-tests: false`) 이 테스트는 docker가 필요하다.
+`inMemory` profile 테스트는 docker 없이 실행된다.
+`application-inMemory.yaml`이 DB 관련 auto-configuration과 docker compose 기동을 제외한다.
 
 ## 사용 방식
 

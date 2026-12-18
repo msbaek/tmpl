@@ -7,14 +7,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import javax.sql.DataSource;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static pe.msbaek.tmpl.member.MemberBuilder.aMember;
 
-/// Same endpoint as MemberApiTest, driven by the in-memory adapter. Switching
-/// the profile value is the only difference between the two, which is what makes
-/// the fast loop trustworthy: no code path is special-cased for tests.
+/// Same endpoint as MemberApiTest, driven by the in-memory adapter. The two tests differ
+/// in the active profile and in how data is seeded (@Sql there, repository.save here).
+/// The inMemory profile also loads application-inMemory.yaml, which excludes the DataSource,
+/// JPA and p6spy auto-configurations and docker compose, so this test runs without docker.
+/// The controller code is the same under both profiles; only the repository adapter bean differs.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("inMemory")
@@ -25,6 +31,9 @@ class MemberInMemoryApiTest {
 
     @Autowired
     InMemoryMemberRepository repository;
+
+    @Autowired
+    ApplicationContext context;
 
     private MemberApi memberApi() {
         return new MemberApi(mockMvc);
@@ -40,5 +49,11 @@ class MemberInMemoryApiTest {
     @DisplayName("in-memory 구현으로도 같은 엔드포인트가 동작한다")
     void servesSameEndpointBackedByInMemoryAdapter() throws Exception {
         Approvals.verify(memberApi().getMember(1L));
+    }
+
+    @Test
+    @DisplayName("inMemory profile에는 DataSource가 없다")
+    void inMemoryContextHasNoDataSource() {
+        assertThat(context.getBeanNamesForType(DataSource.class)).isEmpty();
     }
 }
