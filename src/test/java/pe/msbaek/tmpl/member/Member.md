@@ -5,41 +5,49 @@
 > raw body 승인·Protocol Driver)을 **실행 가능한 코드로 보여주는 정본**이고, 이 문서는
 > 그 코드가 절차의 어느 단계에 해당하는지를 표시한다. 새 프로젝트에서는 `/tdd web-app <FQCN>`이
 > 이 형식의 빈 문서를 만들고, `/tdd-plan` → `/tdd-rgb`가 체크박스를 채운다.
+> 이 문서의 절 구성은 플러그인의 현행 Web App 템플릿(8단계)과 같다.
 >
-> 체크박스는 **실제 상태**를 반영한다 — 도메인 규칙이 없는 skeleton이라 1·2·4·6은
-> 의도적으로 비어 있다.
+> 체크박스는 **실제 상태**를 반영한다 — 도메인 규칙이 없는 skeleton이라 1·2·4는
+> 의도적으로 비어 있다. 7·8의 미수행 사유는 진행 기록에 적었다.
 
 ## 전체적인 절차
-- [ ] 1. 요구사항 작성 (도메인 규칙 + User Story, 조건부 Use Case)
-- [ ] 2. Gherkin Scenario 작성
-- [ ] 3. 인수 테스트 셋업 (.feature + Runner, 미구현은 @pending)
-- [ ] 4. Unit Test 목록 작성
-- [x] 5. Walking Skeleton 구현
-- [ ] 6. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
-- [x] 7. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
-- [x] 8. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
+- [ ] 1. 앵커 작성 (규칙 + 예제 검산표 + 미확정)
+- [ ] 2. 인수 테스트 셋업 (.feature + Runner, 미구현은 @pending — .feature가 시나리오의 실행되는 정본)
+- [x] 3. Walking Skeleton 구현
+- [ ] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
+- [x] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
+- [x] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
+- [ ] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
+- [ ] 8. 하드닝 게이트 (① CRAP·DRY 분석 → ② /system-wide-refactoring → ③ mutation 대표 파일 1개 — 제안만, 실행은 사용자 결정)
 
-## 1. 요구사항 — 도메인 규칙(0층) + User Story
+## 규칙
 
 _(없음 — 템플릿은 "id로 회원을 조회한다"는 pass-through만 다룬다. 계산·상태 규칙이 생기면
 `tdd-plan-input/references/template.md` 형식으로 여기 채운다.)_
 
-## 2. Gherkin Scenario
+## 예제 (검산표)
 
 _(없음)_
 
-## 3. 인수 테스트 셋업
+## 미확정
 
-_(미도입 — Gherkin이 없으므로 `.feature`도 없다. 대표 시나리오는 5단계의 JUnit 관통
-테스트가 대신한다. 도메인 규칙이 생기면 `/cucumber-acceptance`로 셋업하고 `MemberApi`
-Protocol Driver에 Steps를 위임한다.)_
+_(없음)_
 
-## 4. Unit Test 목록
+## 진행 기록
 
-_(없음 — 저장소 계약 테스트 목록은 `MemberRepositoryContractTest.java` 상단 `///` 체크리스트가
-정본이다.)_
+기어: low
 
-## 5. Walking Skeleton
+미수행 단계:
+
+- 2단계 인수 테스트 셋업 — _(미도입 — Gherkin이 없으므로 `.feature`도 없다. 대표 시나리오는 3단계의 JUnit 관통
+  테스트가 대신한다. 도메인 규칙이 생기면 `/cucumber-acceptance`로 셋업하고 `MemberApi`
+  Protocol Driver에 Steps를 위임한다.)_
+- 4단계 테스트 구현 — _(RGB 사이클 없음)_. 저장소 계약 테스트 목록은 `MemberRepositoryContractTest.java` 상단 `///` 체크리스트가
+  정본이다.
+- 7단계 적대적 리뷰 — 미수행. 기어가 low다. 조회 전용 pass-through는 폭발 반경(blast radius) high-stakes 영역이 아니다.
+- 8단계 하드닝 게이트 — 미수행. 이 샘플에서는 CRAP·DRY 분석, `/system-wide-refactoring`, mutation을 실행하지 않았다.
+
+### 3. Walking Skeleton
 
 - 슬라이스: `GET /members/{id}` → `MemberController` → `MemberRepository`(port) →
   `MemberRepositoryImpl`(JPA adapter) → docker MySQL. 쓰기 API는 인수 조건에 없으므로
@@ -71,16 +79,10 @@ _(없음 — 저장소 계약 테스트 목록은 `MemberRepositoryContractTest.
 - 관통 확인: p6spy 스타터(`gavlyukovskiy:p6spy-spring-boot-starter:1.12.1`,
   `decorator.datasource.p6spy.enable-logging`) + `spy.properties`의 `PrettySqlFormatter`로
   실행 SQL을 정렬된 형태로 본다. (Boot 4에서는 이 스타터가 조용히 무동작 —
-  `c692a4e`처럼 순정 p6spy + BeanPostProcessor로 감싼다)
-- 커밋: `85fc300`(skeleton) · `c692a4e`(p6spy) · `2c4eded`(raw 승인) · `f04dfa7`(경계·advice)
+  [c692a4e](https://github.com/msbaek/tmpl/commit/c692a4e)처럼 순정 p6spy + BeanPostProcessor로 감싼다)
+- 커밋: [85fc300](https://github.com/msbaek/tmpl/commit/85fc300)(skeleton) · [c692a4e](https://github.com/msbaek/tmpl/commit/c692a4e)(p6spy) · [2c4eded](https://github.com/msbaek/tmpl/commit/2c4eded)(raw 승인) · [f04dfa7](https://github.com/msbaek/tmpl/commit/f04dfa7)(경계·advice)
 
-## 6. 진행 기록
-
-기어: low
-
-_(RGB 사이클 없음)_
-
-## 7. JPA Repository
+### 5. JPA Repository
 
 - 포트 `MemberRepository` + 어댑터 `MemberRepositoryImpl`(`@Profile("!inMemory")`,
   `MemberRepositoryJpa`에 위임) / `InMemoryMemberRepository`(`@Profile("inMemory")`)
@@ -99,10 +101,15 @@ _(RGB 사이클 없음)_
   round-trip 단언만으로는 이 불변조건을 잠글 수 없다.
   1차 캐시가 검증을 가리는 사례는 `MemberRepositoryImplTest.reloadsFromDatabaseAfterFlushAndClear`가
   **보여준다**(피하는 대신 단언)
-- 커밋: `50b942c` · `c8879b9` · `15afb34`
+- 커밋: [50b942c](https://github.com/msbaek/tmpl/commit/50b942c) · [c8879b9](https://github.com/msbaek/tmpl/commit/c8879b9) · [15afb34](https://github.com/msbaek/tmpl/commit/15afb34)
 
-## 8. DSL 개선
+### 6. DSL 개선
 
 - Protocol Driver `MemberApi` — HTTP 상호작용을 한 곳에. 테스트는 `memberApi().getMember(1L)`
 - Test Data Builder `MemberBuilder.aMember()` — 관심 있는 속성만 명시
-- 커밋: `9ca1809`
+- 커밋: [9ca1809](https://github.com/msbaek/tmpl/commit/9ca1809)
+
+## 배움 로그
+
+- Spring은 테스트 트랜잭션 속성을 테스트 메서드를 선언한 클래스에서 찾는다. 상세는 진행 기록 `5. JPA Repository` 절에 있다.
+- 1차 캐시가 round-trip 검증을 가린다. 상세는 진행 기록 `5. JPA Repository` 절에 있다.
