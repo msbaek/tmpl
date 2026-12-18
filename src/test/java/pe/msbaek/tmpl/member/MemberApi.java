@@ -25,7 +25,12 @@ class MemberApi {
         return getMember(id, HttpStatus.NOT_FOUND);
     }
 
-    private String getMember(Long id, HttpStatus expected) throws Exception {
+    /// The raw id goes into the path variable as is, so a value that is not a number reaches the server.
+    String getMemberExpectingBadRequest(String rawId) throws Exception {
+        return getMember(rawId, HttpStatus.BAD_REQUEST);
+    }
+
+    private String getMember(Object id, HttpStatus expected) throws Exception {
         return mockMvc.perform(get("/members/{id}", id))
                 .andExpect(status().is(expected.value()))
                 .andReturn().getResponse().getContentAsString();

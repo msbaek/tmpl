@@ -10,7 +10,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 
-/// Walking skeleton: real HTTP -> real app -> real docker MySQL.
+/// Walking skeleton: MockMvc request -> real app -> real docker MySQL.
+/// MockMvc calls the DispatcherServlet without a servlet container or network: there is no
+/// container /error dispatch, so an error body is exactly what the exception handlers write.
 /// The approval locks the raw wire body (serialization, number format, field presence)
 /// instead of picking fields with jsonPath, so an unasserted field cannot drift silently.
 /// Ids here are seeded by @Sql, so no Scrubber is needed; add a RegExScrubber once ids
@@ -38,5 +40,11 @@ class MemberApiTest {
     @DisplayName("없는 id를 조회하면 404와 에러 본문을 돌려준다")
     void returnsNotFoundForUnknownId() throws Exception {
         Approvals.verify(memberApi().getMemberExpectingNotFound(999L));
+    }
+
+    @Test
+    @DisplayName("숫자가 아닌 id를 조회하면 400과 ProblemDetail 본문을 돌려준다")
+    void returnsBadRequestForNonNumericId() throws Exception {
+        Approvals.verify(memberApi().getMemberExpectingBadRequest("abc"));
     }
 }

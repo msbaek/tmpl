@@ -11,8 +11,9 @@ import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
 
 /// Pins what a project copied from this sample ships with no profile active:
-/// no schema management and no SQL logging. Development-only settings live in
-/// application-local.yaml, which real-DB tests activate with @ActiveProfiles("local").
+/// no schema management, no SQL logging, OSIV off and ProblemDetail error bodies.
+/// Development-only settings live in application-local.yaml,
+/// which real-DB tests activate with @ActiveProfiles("local").
 /// This test reads application.yaml directly instead of starting a Spring context:
 /// a context without a profile has no DataSource connection details in tests,
 /// because spring.docker.compose.skip.in-tests defaults to true.
@@ -47,5 +48,12 @@ class DefaultProfileSettingsTest {
     void defaultSettingsKeepOsivOff() {
         assertThat(String.valueOf(defaults.getProperty("spring.jpa.open-in-view")))
                 .isEqualTo("false");
+    }
+
+    @Test
+    @DisplayName("기본 설정은 오류 응답을 ProblemDetail 형식으로 만든다")
+    void defaultSettingsEnableProblemDetails() {
+        assertThat(String.valueOf(defaults.getProperty("spring.mvc.problemdetails.enabled")))
+                .isEqualTo("true");
     }
 }

@@ -4,6 +4,9 @@ spring:
     name: tmpl
   jpa:
     open-in-view: false
+  mvc:
+    problemdetails:
+      enabled: true
 # The p6spy starter logs SQL with bound values unless this is false (its default is true).
 decorator:
   datasource:
