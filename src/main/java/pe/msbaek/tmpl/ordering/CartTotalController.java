@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 /// @EntityGraph on the repository query; mapping them to the DTO happens inside this boundary.
 ///
 /// The cart is read from the database through the port. The calculation covers an empty cart and
-/// a single line with the flat shipping fee. The remaining rules (line sum, coupon, mileage)
+/// several lines summed as unit price x quantity, with the flat shipping fee. The remaining rules (coupon, mileage)
 /// are added one test at a time in the RGB cycle.
 /// A missing cart is not handled yet: the 404 arrives with its own scenario.
 @RestController
@@ -33,10 +33,16 @@ public class CartTotalController {
         if (cart.getLines().isEmpty()) {
             return new CartTotalResponse(0, 0, 0);
         }
-        // Minimal for one line (example P2): summing several lines arrives with example P1.
-        CartLine line = cart.getLines().get(0);
-        long itemsTotal = line.unitPrice() * line.quantity();
+        long itemsTotal = sumOfLines(cart);
         return new CartTotalResponse(itemsTotal, SHIPPING_FEE, itemsTotal + SHIPPING_FEE);
+    }
+
+    private long sumOfLines(Cart cart) {
+        long sum = 0;
+        for (CartLine line : cart.getLines()) {
+            sum += line.unitPrice() * line.quantity();
+        }
+        return sum;
     }
 
     /// shippingFee is what the customer pays after mileage; paymentAmount is the final amount to pay.
