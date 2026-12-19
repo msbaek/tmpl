@@ -126,7 +126,7 @@ _(없음)_
 | M4 | 개발용 설정(`ddl-auto: update`, p6spy SQL 로깅, docker compose)이 기본 설정에 있었다. | 수정(`local` profile로 분리) | `application-local.yaml`. `DefaultProfileSettingsTest`의 기본 설정 테스트 4개(`defaultSettingsDoNotManageSchema`, `defaultSettingsDoNotLogSql`, `defaultSettingsKeepOsivOff`, `defaultSettingsDoNotStartDockerCompose`). `PersistenceBoundaryTest.localProfileLetsHibernateUpdateSchema` |
 | M5 | 테스트와 `bootRun`이 같은 compose MySQL database를 사용한다. 테스트 실행은 개발 DB의 `member` 데이터를 삭제한다. | 수용 | 플러그인 `web-app-skeleton.md`가 `compose.yaml` 하나를 `bootRun`과 테스트가 공유하도록 규정한다. |
 
-- M3의 두 오류 본문은 새 오류 계약이다. 이 계약은 저자의 확인을 기다린다.
+- M3의 두 오류 본문은 새 오류 계약이다. 저자가 이 계약을 확정했다(2026-12-19). 400의 `detail`은 Spring의 기본 문구를 그대로 사용한다.
 - 두 오류 응답의 content type은 `application/problem+json`이다. `MemberApi`의 오류 helper가 이를 단언한다.
 - 승인된 본문:
 
