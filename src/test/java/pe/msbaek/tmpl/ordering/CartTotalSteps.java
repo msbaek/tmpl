@@ -26,8 +26,8 @@ public class CartTotalSteps {
     private String cartId;
     private CartTotalApi.ApiResponse response;
 
-    public CartTotalSteps(MockMvc mockMvc) {
-        this.api = new CartTotalApi(mockMvc);
+    public CartTotalSteps(MockMvc mockMvc, CartRepository cartRepository) {
+        this.api = new CartTotalApi(mockMvc, cartRepository);
     }
 
     /// Each Examples row has its own scenario name. The id before the first ". " (P1, B2, 거부-3 ...) keeps
@@ -87,8 +87,8 @@ public class CartTotalSteps {
     }
 
     @Then("^최종 결제 금액은 (\\d+)원이다$")
-    public void payableIs(long expected) throws Exception {
-        assertThat(api.totalOf(response).payable()).isEqualTo(expected);
+    public void paymentAmountIs(long expected) throws Exception {
+        assertThat(api.totalOf(response).paymentAmount()).isEqualTo(expected);
     }
 
     @Then("^요청은 상태 (\\d+)(?:으로|로) 거부된다$")

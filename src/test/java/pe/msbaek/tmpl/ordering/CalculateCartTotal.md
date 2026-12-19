@@ -7,7 +7,7 @@
 ## 전체적인 절차
 - [x] 1. 앵커 작성 (규칙 + 예제 검산표 + 미확정)
 - [x] 2. 인수 테스트 셋업 (.feature + Runner, 미구현은 @pending — .feature가 시나리오의 실행되는 정본)
-- [ ] 3. Walking Skeleton 구현
+- [x] 3. Walking Skeleton 구현
 - [ ] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
 - [ ] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
 - [ ] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
@@ -334,7 +334,7 @@ property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 
 도메인 계산 (순수 계산 객체가 한 번에 한 규칙씩 일반화된다)
 
-- [ ] 1. [G] 예제 4 — 빈 장바구니는 상품 합계·배송비·최종 결제 금액이 모두 0원이다 — Walking Skeleton
+- [x] 1. [G] 예제 4 — 빈 장바구니는 상품 합계·배송비·최종 결제 금액이 모두 0원이다 — Walking Skeleton
 - [ ] 2. [G] 예제 P2 — 라인 1개는 상품 합계에 배송비를 더한다 — Red 예상
 - [ ] 3. [G] 예제 P1 — 라인 여럿은 (단가 × 수량)을 합산한다 — Red 예상
 - [ ] 4. [G] 예제 B1 — 쿠폰을 상품 합계에서 차감한다 — Red 예상
@@ -380,4 +380,77 @@ property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 
 기어: mid
 
+### 3. Walking Skeleton
+
+- 슬라이스: `GET /carts/{cartId}/total` → `CartTotalController` → `CartRepository`(port) → `CartRepositoryImpl`(JPA adapter) → docker MySQL.
+- 관통한 시나리오는 예제 4(빈 장바구니) 하나다. `.feature`에서 이 시나리오의 `@pending`만 해제했다.
+- 쓰기 API는 인수 조건에 없다. 그래서 만들지 않았다.
+- Cucumber의 Given은 Driver의 `seedCart`가 repository 포트로 시드한다. JUnit API 테스트는 `@Sql`(`src/test/resources/sql/carts.sql`)로 시드한다.
+- thinnest: Controller는 장바구니를 포트로 조회하고 빈 장바구니의 결과(0/0/0)를 반환한다. 합산·배송비·쿠폰·마일리지 규칙은 RGB 항목 2~10이 도입한다.
+- 쿠폰·마일리지 파라미터 바인딩, 404 처리, 입력 검증은 만들지 않았다. 각각 RGB 항목 4·6, 13, 14·15의 몫이다.
+- 장바구니가 없을 때의 동작은 테스트로 고정하지 않았다. 지금은 `orElseThrow()`의 `NoSuchElementException`이 처리되지 않는다.
+
+영속성 경계 결정 (이후 모든 Controller의 기준):
+
+| 항목 | 결정 |
+|---|---|
+| OSIV | `open-in-view: false`(기존 설정). `PersistenceBoundaryTest`가 커버한다 |
+| 트랜잭션 경계 | Controller 메서드. 조회는 `@Transactional(readOnly = true)`. 서비스 계층을 만들지 않는다 |
+| DTO 매핑 지점 | 트랜잭션 경계 안에서 `CartTotalResponse`(record, 금액 타입 `long`)를 만든다. 엔티티를 반환하지 않는다 |
+| 연관관계 로딩 | 라인 컬렉션은 항목 2에서 LAZY로 매핑한다. 조회 지점(`CartRepositoryJpa.findById`)에 `@EntityGraph(attributePaths = "lines")`를 선언해 명시적으로 로딩한다. 전역 EAGER를 사용하지 않는다 |
+| 저장 | 명시적 `save()`. 지금은 쓰기 경로가 없다 |
+| id | `@GeneratedValue(strategy = IDENTITY)`. 저장소가 id를 부여한다. in-memory 어댑터도 같다 |
+
+- 라인 매핑은 skeleton에 포함하지 않았다.
+    - 근거 1(thinnest): 예제 4는 라인이 없다. 이 슬라이스의 어떤 테스트도 라인 값을 관찰하지 않는다.
+    - 근거 2: 매핑을 지금 추가하면 실패하는 테스트 없이 프로덕션 코드를 작성하게 된다. 매핑 오류가 항목 2까지 탐지되지 않는다.
+    - 근거 3: 연관관계가 없는 상태에서 경계 위치를 먼저 확정한 선례가 `member` 샘플이다.
+    - 버린 대안: 라인 매핑과 `@EntityGraph`를 skeleton에 포함. 인프라 미지수(컬렉션 매핑)를 항목 2의 도메인 미지수와 분리하는 장점이 있다. 하지만 위 근거 1·2 때문에 버렸다.
+- `seedCart`는 빈 목록만 저장한다. 라인이 있으면 `PendingException`을 발생시킨다. 라인이 있는 시나리오는 아직 `@pending`이다.
+- `save()` 누출 가드는 추가하지 않았다. 쓰기 경로가 없고 `Cart`에 변경 가능한 필드가 없다. 조회 경로는 `readOnly = true`(FlushMode MANUAL)가 가드를 겸한다.
+
+데이터 격리:
+
+- Cucumber 시나리오는 롤백이나 정리 없이 격리한다. 각 시나리오는 DB가 생성한 id로 장바구니를 저장하고 그 장바구니만 조회한다.
+- 테스트 트랜잭션 롤백을 사용하지 않은 이유: 테스트 트랜잭션 안에서는 JSON 직렬화까지 같은 트랜잭션에서 실행된다. 그러면 OSIV off·DTO 반환이 차단하는 LAZY 접근 오류가 테스트에서 보이지 않는다.
+- 시나리오가 남긴 `cart` 행은 삭제하지 않는다. 테스트와 `bootRun`이 같은 DB를 사용하는 것은 `member` 샘플에서 수용한 사항(M5)이다.
+- `CartTotalApiTest`의 `@Sql`은 id 1의 행만 삭제하고 다시 넣는다. 다른 행은 건드리지 않는다.
+
+JSON 필드명:
+
+| 결과 값 | 필드명 | 근거 |
+|---|---|---|
+| 상품 합계(할인 전) | `itemsTotal` | Driver의 가정값을 유지했다 |
+| 배송비(마일리지 차감 후) | `shippingFee` | Gherkin의 "배송비"와 같은 말이다. 차감 후 값이라는 정의는 규칙 8이 정한다 |
+| 최종 결제 금액 | `paymentAmount` | Driver의 가정값 `payable`은 형용사다. 필드명에서 "결제 가능 여부(boolean)"로 오독될 수 있다 |
+
+- 필드명은 `CartTotalApi.totalOf` 한 곳에서만 읽는다.
+- Driver의 `CartTotal` record 구성 요소와 Steps의 메서드명도 `paymentAmount`로 변경했다.
+
+raw body 승인과 관통 확인:
+
+- `CartTotalApiTest.returnsTotalOfEmptyCartSeededBySqlScript.approved.txt`: `{"itemsTotal":0,"shippingFee":0,"paymentAmount":0}`
+- 관통 확인: p6spy 로그에서 시나리오의 `insert into cart values ( )`와 `select c1_0.id from cart c1_0 where c1_0.id=?`를 확인했다. 연결은 `com.mysql.cj.jdbc.ConnectionImpl`이고 DDL은 `engine=InnoDB`다.
+
+실패 주입:
+
+| 주입 | 결과 |
+|---|---|
+| `paymentAmount`를 1로 반환 | 예제 4 시나리오와 `CartTotalApiTest` 모두 실패 |
+| 응답 DTO에 필드 `currency` 추가 | `CartTotalApiTest`만 실패. 예제 4 시나리오는 통과 |
+| Controller의 `findById` 호출 삭제 | 전체 통과(검증 공백) |
+
+- 조회 호출의 존재는 지금 SQL 로그로만 확인된다. 거부-1(항목 13)의 404 시나리오가 이 공백을 커버한다.
+- Controller의 `@Transactional(readOnly = true)`를 제거해도 실패하는 테스트가 없다. 지연 로딩(LAZY) 연관이 없기 때문이다. `member` 샘플과 같은 공백이다.
+
+5단계와 이후 항목으로 남긴 것:
+
+- 5단계: `CartRepository` 계약 테스트(InMemory·JPA 양쪽), `InMemoryCartRepository`의 `clear()`, `inMemory` profile의 cart API 테스트.
+- `InMemoryCartRepository`는 `inMemory` profile의 context가 기동하는 데 필요한 최소 구현(save·findById, 복사본 반환)만 있다. 동작을 검증하는 테스트는 없다.
+- 항목 2: 라인 매핑(LAZY 컬렉션 + `CartRepositoryJpa.findById`의 `@EntityGraph`), `Cart`의 라인 생성자, `seedCart`의 라인 저장(라인마다 다른 상품 ID 부여), `carts.sql`의 라인 삭제(FK 순서).
+- 항목 13: `ensureNoCart`. id가 DB에서 생성되고 DB가 실행 사이에 공유되므로 id 999가 존재할 수 있다. 존재 여부를 가정하지 않고 삭제한다.
+
 ## 배움 로그
+
+- Cucumber Step의 수치 단언은 응답 본문에 필드가 추가돼도 통과한다. 실패 주입에서 raw body 승인 테스트만 실패했다. 그래서 직렬화 포맷은 raw body 승인 테스트가 커버한다.
+- Hibernate는 id만 있는 엔티티를 `insert into cart values ( )`로 저장한다. MySQL은 이 문장을 실행한다.

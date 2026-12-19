@@ -20,9 +20,11 @@ public class CartTotalApi {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final MockMvc mockMvc;
+    private final CartRepository cartRepository;
 
-    public CartTotalApi(MockMvc mockMvc) {
+    public CartTotalApi(MockMvc mockMvc, CartRepository cartRepository) {
         this.mockMvc = mockMvc;
+        this.cartRepository = cartRepository;
     }
 
     /// A cart line: unit price x quantity of one product. Products are unique within a cart.
@@ -33,20 +35,25 @@ public class CartTotalApi {
     }
 
     /// The three result values of rule 8, read from the response body.
-    public record CartTotal(long itemsTotal, long shippingFee, long payable) {
+    public record CartTotal(long itemsTotal, long shippingFee, long paymentAmount) {
     }
 
-    /// Saves a cart with the given lines and returns its id.
-    /// TODO(E-2 Walking Skeleton): fill in through the repository port (there is no cart-creation HTTP API in the
-    /// acceptance criteria, so it must not be invented). Until the SUT exists, scenarios using this are @pending.
+    /// Saves a cart with the given lines through the repository port and returns its id.
+    /// The acceptance criteria have no cart-creation HTTP API, so the seed does not go over HTTP.
+    /// Each scenario reads only the cart it saved here, under an id the database generated,
+    /// so scenarios do not share data and need no rollback or cleanup.
     public long seedCart(List<CartLine> lines) {
-        throw new PendingException("Cart persistence does not exist yet (E-2)");
+        if (!lines.isEmpty()) {
+            throw new PendingException("Cart lines are not persisted yet; the first scenario with a line adds them");
+        }
+        return cartRepository.save(new Cart()).getId();
     }
 
     /// Guarantees that no cart with the given id exists.
-    /// TODO(E-2 Walking Skeleton): fill in through the repository port.
+    /// TODO(rejection scenario for an unknown cart): fill in through the repository port. Ids are generated and
+    /// the database is shared across runs, so the id may exist; remove it instead of assuming it is absent.
     public void ensureNoCart(long cartId) {
-        throw new PendingException("Cart persistence does not exist yet (E-2)");
+        throw new PendingException("Not needed until the unknown-cart scenario");
     }
 
     /// Calculates the total of a cart. A null coupon or mileage is omitted from the request (rule 7).
@@ -62,13 +69,12 @@ public class CartTotalApi {
         return new ApiResponse(response.getStatus(), response.getContentType(), response.getContentAsString());
     }
 
-    /// Reads the three result values from a successful response.
-    /// TODO(E-2 Walking Skeleton): the JSON field names are not decided yet. Decide them here and nowhere else.
+    /// Reads the three result values from a successful response. The JSON field names live here and nowhere else.
     public CartTotal totalOf(ApiResponse response) throws Exception {
         JsonNode json = JSON.readTree(response.body());
         return new CartTotal(
                 json.get("itemsTotal").asLong(),
                 json.get("shippingFee").asLong(),
-                json.get("payable").asLong());
+                json.get("paymentAmount").asLong());
     }
 }
