@@ -2,6 +2,8 @@
 
 상태: 승인(2026-12-18). 첫 plan 대상은 Phase 1이다. `[제안]` 표시는 사용자가 정하지 않은 항목에 대한 작성자의 판단이다. 사용자 결정은 §7.1에 모았다.
 
+갱신(2026-12-19): Phase 0 결과(msbaek-tdd 1.53.0)를 §5.2·§6·§7.1·§10에 반영했다. 반영 내용은 설치된 1.53.0의 `references/boundary-identification.md`, `skills/tdd-boundaries/`, `skills/tdd-plan-input/references/example-cart.md`와 대조했다. 이 문서의 '색인'은 `e653b08`에서 '기법 목록'(`docs/technique-catalog.md`, `scripts/verify-catalog.sh`)으로 이름이 변경됐다.
+
 ## 1. 의도
 
 AI는 작업 중인 repo의 기존 구현을 모방한다. 기존 구현이 좋으면 좋은 구현이 증폭되고, 나쁘면 나쁜 구현이 증폭된다.
@@ -87,26 +89,44 @@ ordering BC                               stock BC
 
 사용자 결정: **같은 BC 안의 변경은 단일 트랜잭션, BC를 넘는 변경은 eventual consistency.**
 
-§5.1의 경계에 적용한 결과:
+§5.1의 경계에 적용한 결과(2026-12-19 갱신). `D<n>`은 플러그인 1.53.0 `skills/tdd-boundaries/references/example-cart-boundaries.md`의 결정 번호다.
 
 ```text
 POST checkout
-  1. stock BC에 재고 조회(읽기)                      -- 부족하면 거부, 변경 없음
-  2. ordering 트랜잭션 1개:
+  1. stock BC에 재고 조회(읽기)                      -- 부족하면 거부, 변경 없음 (D5)
+  2. ordering 트랜잭션 1개:                          -- (D4)
        Cart  ACTIVE -> ORDER_CREATED
        Order 생성
-  3. 커밋 후 stock BC가 재고 차감                     -- eventual consistency
+  3. 커밋 후 Spring application event 전달           -- eventual consistency (D6, D10)
+       stock 트랜잭션 1개: 주문의 모든 상품을 차감     -- 하나라도 부족하면 전부 차감하지 않는다 (D7)
+  4. 차감이 거절되면 Order 취소(보상)                 -- Cart는 ORDER_CREATED 유지 (D8)
 ```
 
-- 2단계는 한 트랜잭션에서 aggregate 둘(`Cart`, `Order`)을 변경한다. "한 트랜잭션에서 aggregate 하나만 변경"(vault `Effective Aggregate Design.md`) 기준에서 벗어난다. 식별 기록에 이유(같은 BC, "한 장바구니는 한 번만 전환" 불변식)와 버린 대안을 적는다.
-- 3단계 때문에 `example-cart.md`의 정본 규칙이 변경된다.
-  - "성공 시 주문 생성·상태 전이·재고 차감이 함께 발생한다"에서 재고 차감이 분리된다.
-  - 예제 6의 "재고 10 → 8"은 주문 생성 시점이 아닌 차감 처리 이후에 성립한다.
-  - 1단계 조회와 3단계 차감 사이에 재고가 부족해지는 경우의 규칙이 없다. 주문 취소(보상)인지 주문 유지인지 사용자가 정해야 한다.
-  - 1단계 조회는 ordering 트랜잭션 밖이다. 동시 체크아웃 두 건이 모두 조회를 통과할 수 있다. stock `Product`가 재고 부족 시 차감을 거절하는지(재고는 음수가 되지 않는다)를 사용자가 정해야 한다.
-  - 예제 6의 재고 단언을 `.feature`에서 어느 시점에 수행하는지는 3단계의 전달 수단에 따라 정해진다.
-  - **조회 후 재고 부족 시의 주문 처리, 차감 거절 여부, 예제 6의 재고 단언 시점은 Phase 3의 plan-input 미확정 항목으로 등록한다.** Phase 2의 plan은 합계 계산만 다루므로 이 규칙들을 필요로 하지 않는다. Phase 2의 경계 식별 기록은 체크아웃의 경계와 트랜잭션 범위까지만 기록하고, 차감 실패 규칙은 "Phase 3에서 결정"으로 표시한다.
-- 3단계의 전달 수단(Spring application event, outbox 등)은 Phase 3 plan에서 정한다. 요구사항에 없는 인프라를 추가하지 않는다.
+- 2단계는 한 트랜잭션에서 aggregate 둘(`Cart`, `Order`)을 변경한다. 플러그인 기준 AG-4·AG-5와 다르고 BC-4를 적용한 결과다. 플러그인 기록 예 D4는 이유(같은 BC, "한 장바구니는 한 번만 전환" 불변식)와 버린 대안을 적었다. tmpl의 식별 기록도 "기준과의 차이"에 같은 항목을 적는다.
+- 3단계의 stock 트랜잭션은 `Product` 여럿을 변경한다. AG-4·AG-5와 다르다. 플러그인 기록 예 D7의 이유는 "이유 미기록"이다. tmpl의 식별 기록에서 사용자에게 이유를 질문한다.
+- `example-cart.md`의 정본 규칙은 1.53.0에서 변경됐다.
+  - "성공 시 주문 생성·상태 전이·재고 차감이 함께 발생한다"가 "주문 생성과 상태 전이가 함께, 재고 차감은 주문 생성 후"로 변경됐다.
+  - 예제 6은 6a(전환 직후: 주문 생성, `ORDER_CREATED`, 재고 10 유지)와 6b(차감 처리 후 재고 8)로 분리됐다.
+  - 불변식 "재고는 음수가 되지 않는다"와 규칙 "전부 차감 또는 전부 거절", "전환 후 차감 시점에 재고가 부족하면 주문을 취소한다"가 추가됐다.
+- 사용자 결정(2026-12-19, 플러그인 세션). §7.1의 8~11번이다.
+  - 조회 후 차감 시점에 재고가 부족하면 주문을 취소한다. 장바구니는 `ORDER_CREATED`를 유지한다.
+  - stock의 `Product`는 재고가 부족하면 차감을 거절한다. 재고는 음수가 되지 않는다.
+  - 상품이 둘 이상인 주문에서 일부만 부족하면 전부 차감하지 않는다.
+  - 전달 수단은 Spring application event다. 버린 대안은 outbox이고 이유는 기록되지 않았다(D10). 리스너 구성은 Phase 3 plan에서 정한다. 요구사항에 없는 인프라를 추가하지 않는다.
+- 남은 미확정과 결정 시점 `[제안]`. 출처는 플러그인 기록 예의 `## 미확정`과 `example-cart.md` §6이다.
+
+  | 미확정 | 결정 시점 | 이유 |
+  |---|---|---|
+  | 각 BC의 패키지 이름 | Phase 2 | `Cart` Walking Skeleton이 패키지를 필요로 한다 |
+  | 같은 상품의 복수 라인 허용 여부, 합계 계산의 HTTP 요청 형상 | Phase 2 | `Cart`의 구조와 합계 계산 API를 정한다(§6 보충) |
+  | 재고 차감 이벤트의 허용 지연 | Phase 3 | 예제 6b의 단언 시점이 이 값에 의존한다 |
+  | 주문의 상태 이름(생성 직후, 취소, 차감 완료 상태의 존재 여부) | Phase 3 | `Order`는 Phase 3에서 구현한다 |
+  | 차감 시점 재고 부족의 예제 수치 3건(차감 거절, 상품 둘 중 하나만 부족, 동시 전환 두 건) | Phase 3 | 사용자가 계산한다(§8) |
+  | `Cart`·`Order`의 참조 방향, `Order`의 라인 보유 여부 | Phase 3 | 재고 차감이 한 주문의 모든 상품 수량을 필요로 한다 |
+  | D7이 AG-4·AG-5와 다른 이유 | Phase 3 | 위 항목 |
+  | 전환 시점의 금액 재계산 여부 | Phase 3 | §6 보충 |
+
+- Phase 2의 경계 식별 기록은 `/tdd-boundaries`의 질의응답으로 작성한다. 플러그인 기록 예의 결정은 출발점이고 tmpl의 기록에서 사용자가 다시 확인한다. Phase 2의 plan은 합계 계산만 다룬다. Phase 3에서 결정할 항목은 기록의 `## 미확정`에 남긴다.
 - 경계가 Phase 2 식별 기록에서 달라지면(예: stock을 ordering에 포함) 위 사용자 규칙을 다시 적용한다.
 - 같은 단순 이름의 `@Entity` 두 개는 JPA entity name이 충돌할 수 있다. 공통 model을 양쪽에서 클래스로 둘 경우 entity name 지정 방식을 실측해 기록한다.
 
@@ -116,20 +136,26 @@ POST checkout
 
 | Phase | repo | 산출물 | 완료 판정 |
 |---|---|---|---|
-| 0 | msbaek-claude-plugins | 경계 식별 reference(BC·aggregate·repository 기준). 식별 기록을 생성하는 주체(skill·agent)와 절차. `example-cart.md` 적용 예. 버전 증가 | 기존 Python 테스트 통과. plugin 구조 검증 통과. reference의 각 기준에 공개 출처(저자·제목)가 표기되고 사용자가 출처를 확인. 릴리스 후 로컬 설치본의 버전이 증가한 버전과 일치 |
+| 0 (완료, 2026-12-19) | msbaek-claude-plugins | 경계 식별 reference(BC·aggregate·repository 기준). 식별 기록을 생성하는 주체(skill·agent)와 절차. `example-cart.md` 적용 예. 버전 증가 | 기존 Python 테스트 통과. plugin 구조 검증 통과. reference의 각 기준에 공개 출처(저자·제목)가 표기되고 사용자가 출처를 확인. 릴리스 후 로컬 설치본의 버전이 증가한 버전과 일치 |
 | 1 | tmpl | `CLAUDE.md`, 기법→파일·커밋 색인, 색인 검증 스크립트, README에 사용 방식·색인 링크 추가(범위 서술은 Phase 2에서 수정, 판정 기준은 유지), `Member.md`를 현행 템플릿 형식으로 이관 | 색인의 모든 경로·커밋 URL이 실제로 존재(스크립트로 확인). 이 시점의 색인은 `member` 샘플만 다룬다 |
-| 2 | tmpl | plan-input(합계 계산 범위의 미확정 해소), 경계 식별 기록, 합계 계산의 `--full` plan 산출물(도메인 규칙·User Story·Gherkin·unit test 목록·critic 검증), `.feature` + Four Layer, `Cart` Walking Skeleton(실제 DB), 합계 계산 구현(mid 기어) | `./gradlew test` 통과. 합계 계산 시나리오에 `@pending` 없음. 예제 1~5 수치가 Examples와 일치 |
-| 3 | tmpl | plan-input(체크아웃 미확정 해소, `example-cart.md` 규칙 변경 반영), 체크아웃의 `--full` plan 산출물, 체크아웃 구현(mid 기어), stock BC, JPA 완성, 계약 테스트, 적대적 리뷰, 하드닝 게이트 제안 | `./gradlew test` 통과. 예제 6~7(변경된 규칙 기준)과 차감 실패 규칙의 시나리오가 `.feature`에서 green. aggregate root마다 repository 하나 |
+| 2 | tmpl | plan-input(합계 계산 범위의 미확정 해소), 경계 식별 기록(`/tdd-boundaries`가 작성하는 `<topic>-boundaries.md`), 합계 계산의 `--full` plan 산출물(도메인 규칙·User Story·Gherkin·unit test 목록·critic 검증), `.feature` + Four Layer, `Cart` Walking Skeleton(실제 DB), 합계 계산 구현(mid 기어) | `./gradlew test` 통과. 합계 계산 시나리오에 `@pending` 없음. 예제 1~5 수치가 Examples와 일치 |
+| 3 | tmpl | plan-input(체크아웃 미확정 해소, 1.53.0 `example-cart.md`의 변경된 규칙 기준), 경계 식별 기록 갱신(§5.2의 Phase 3 미확정), 체크아웃의 `--full` plan 산출물, 체크아웃 구현(mid 기어), stock BC, Spring application event를 사용한 재고 차감과 주문 취소(보상), JPA 완성, 계약 테스트, 적대적 리뷰, 하드닝 게이트 제안 | `./gradlew test` 통과. 예제 6a·6b·7과 차감 실패 규칙(주문 취소, 전부 차감 또는 전부 거절)의 시나리오가 `.feature`에서 green. aggregate root마다 repository 하나(`CartRepository`, `OrderRepository`, `ProductRepository`) |
 | 4 | tmpl | 모방 효과 검증 절차와 1회 결과 | 아래 §7 |
 | 5 | msbaek-claude-plugins | references에 tmpl 장바구니 코드의 GitHub URL 인용 추가. 실측으로 확인된 차이 반영 | 인용 URL이 모두 존재 |
 
 Phase별 보충 `[제안]`:
 
 - **Phase 0은 별도 설계를 갖는다.** 플러그인 skill·agent 변경을 포함하므로 플러그인 repo에서 따로 brainstorming한다. 이 문서는 Phase 2가 요구하는 것만 정한다: 식별 기준 reference와 식별 기록을 생성하는 절차가 플러그인에 존재해야 한다.
+- **Phase 0의 결과(1.53.0)**:
+  - 기준의 정본은 `references/boundary-identification.md`다. 기준 ID는 `BC-1`~`BC-4`, `AG-1`~`AG-5`, `RP-1`~`RP-3`다. 식별 기록은 결정마다 기준 ID를 적는다.
+  - 식별 기록은 `/tdd-boundaries [plan-input 경로 | 앵커 문서 경로]`가 작성한다. 메인 컨텍스트의 질의응답이고 서브에이전트에 위임하지 않는다. 결정마다 다섯 항목(대상, 적용한 기준, 근거가 된 사실, 버린 대안, 기준과의 차이)을 적는다.
+  - 기록 문서의 기본 경로는 plan-input과 같은 폴더의 `<topic>-boundaries.md`다. plan-input과 앵커 문서에는 기록 문서를 가리키는 한 줄만 둔다.
+  - `/tdd-plan`은 `web-app` 작업에 repository가 없는 새 aggregate가 필요하고 기록 문서가 없으면 앵커 작성 전(`--full`은 단계 1 전)에 `/tdd-boundaries`를 제안할 수 있다. E-2에서 기록 문서 경로를 `tdd-skeleton-builder`에 전달한다.
+  - 완성 예는 `skills/tdd-boundaries/references/example-cart-boundaries.md`(D1~D10)다.
 - **식별 기록의 저장 위치**는 앵커 문서가 아닌 별도 문서다. 앵커 문서는 산문 계층을 금지하고, 식별 기록은 버린 대안을 서술해야 한다.
 - **출처 표기**: 플러그인과 tmpl은 공개 repo다. 기준의 출처는 공개 원전(저자·제목)으로 표기하고 vault 경로는 표기하지 않는다. vault 노트는 작업 근거로만 사용한다. 원전 확인은 Phase 0에서 수행한다. 이 설계 문서의 vault 노트 이름은 작업 근거 표시다.
 - **repository 기준의 작업 근거**는 vault `DAO vs Repository.md`("AGGREGATE 별로 하나의 REPOSITORY")와 `How I write production-ready Spring Boot applications.md`(3계층)다.
-- **Phase 2는 `/tdd-plan-input`으로 시작한다.** `example-cart.md` §6의 미확정 중 `Cart`의 구조를 정하는 것(같은 상품의 복수 라인 허용 여부)과 합계 계산의 HTTP 요청 형상(쿠폰·마일리지의 입력 위치)을 사용자가 정한다. 체크아웃에 속하는 미확정(주문 전환 시 금액 기록 여부)은 Phase 3의 plan-input에서 정한다. 예제가 없는 경계의 수치는 사용자가 계산한다.
+- **Phase 2는 `/tdd-plan-input`으로 시작한다.** 순서는 `/tdd-plan-input` → `/tdd-boundaries` → `/tdd-plan --full` → 구현(mid 기어)이다. `example-cart.md` §6의 미확정 중 `Cart`의 구조를 정하는 것(같은 상품의 복수 라인 허용 여부)과 합계 계산의 HTTP 요청 형상(쿠폰·마일리지의 입력 위치)을 사용자가 정한다. 체크아웃에 속하는 미확정(주문 전환 시 금액 기록 여부)은 Phase 3의 plan-input에서 정한다. 예제가 없는 경계의 수치는 사용자가 계산한다.
 - **Walking Skeleton은 Phase 2에 포함한다.** 플러그인 web-app 절차가 RGB 전에 실제 HTTP → 실제 DB 관통을 요구한다. Phase 3의 "JPA 완성"은 확장이다.
 - **Phase 4의 요청 기능**은 새 aggregate와 repository가 필요한 기능으로 정한다. 기존 aggregate에 필드만 추가하는 기능은 체크리스트 다수를 판정하지 못한다. 구체 기능은 Phase 4 plan에서 정한다.
 
@@ -139,9 +165,9 @@ Phase 0과 Phase 1은 서로 의존하지 않는다. Phase 2는 Phase 0의 refer
 
 Phase 0 → Phase 2 반영 경로:
 
-- tmpl에서 `/tdd-plan`은 설치된 플러그인 cache(현재 1.52.0)로 실행된다. Phase 0의 변경은 플러그인 릴리스와 로컬 플러그인 업데이트 뒤에 적용된다.
+- tmpl에서 `/tdd-plan`은 설치된 플러그인 cache로 실행된다. 1.53.0이 릴리스됐고(플러그인 repo `origin/main` `7d2e42a`) 로컬 cache에 설치됐다(2026-12-19 확인).
 - 플러그인 repo는 공개 repo다. push와 릴리스는 사용자 확인을 받은 뒤 수행한다.
-- Phase 0의 산출물 형태(reference 파일, `tdd-plan-input` 템플릿 절, `example-cart.md` 적용 예)는 `[제안]`이다. Phase 0의 plan 작성 시 플러그인 저자인 사용자가 확정한다.
+- Phase 0의 산출물 형태는 확정됐다: reference 파일(`references/boundary-identification.md`), skill(`skills/tdd-boundaries/`, 기록 템플릿과 장바구니 적용 예 포함), `example-cart.md` 규칙 변경. 초기 제안의 "`tdd-plan-input` 템플릿 절"은 별도 skill로 변경됐다.
 
 ## 7. 승인 조건과 검증 수단
 
@@ -174,6 +200,13 @@ Phase 0 → Phase 2 반영 경로:
 | 5 | 공통 model | 표현 차이만 보여준다 (§5.1) |
 | 6 | `/tdd-plan` 플로우 | `--full` |
 | 7 | `/tdd-rgb` 기어 | mid (high에서 변경, 2026-12-18) |
+| 8 | 차감 시점 재고 부족 | 주문을 취소한다(보상). 장바구니는 `ORDER_CREATED`를 유지한다 (2026-12-19, §5.2) |
+| 9 | 차감 거절 | stock의 `Product`는 재고가 부족하면 차감을 거절한다. 재고는 음수가 되지 않는다 (2026-12-19) |
+| 10 | 부분 부족 | 상품이 둘 이상인 주문에서 일부만 부족하면 전부 차감하지 않는다 (2026-12-19) |
+| 11 | 이벤트 전달 수단 | Spring application event (2026-12-19, 플러그인 기록 예 D10) |
+| 12 | 경계 | ordering(`Cart`, `Order`) + stock(`Product`), repository 3개. BC가 다르면 기본은 이벤트 처리다 (2026-12-19) |
+
+8~12번은 플러그인 세션에서 결정됐다. 원문은 플러그인 1.53.0 `example-cart-boundaries.md`의 "사용자 답변"이다.
 
 결정 6·7의 결과:
 
@@ -199,6 +232,6 @@ Phase 0 → Phase 2 반영 경로:
 ## 10. Builder에게 남기는 것
 
 - 패키지 이름(`ordering`, `stock`)의 최종 확정. 플러그인 `naming-process`의 패키지 명명 규칙을 적용한다.
-- 플러그인 reference 파일의 위치와 이름.
+- ~~플러그인 reference 파일의 위치와 이름.~~ 확정: `references/boundary-identification.md` (Phase 0).
 - 색인 문서의 위치와 형식.
 - 적용할 리팩토링 기법의 선택. RGB의 Blue 단계와 `/tdd-tidy` 제안에서 발생한 것만 적용한다.
