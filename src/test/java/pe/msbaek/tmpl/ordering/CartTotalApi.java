@@ -43,10 +43,13 @@ public class CartTotalApi {
     /// Each scenario reads only the cart it saved here, under an id the database generated,
     /// so scenarios do not share data and need no rollback or cleanup.
     public long seedCart(List<CartLine> lines) {
-        if (!lines.isEmpty()) {
-            throw new PendingException("Cart lines are not persisted yet; the first scenario with a line adds them");
+        Cart cart = new Cart();
+        for (int i = 0; i < lines.size(); i++) {
+            CartLine line = lines.get(i);
+            // Distinct product id per line: products are unique within a cart (rule 3).
+            cart.addLine(i + 1L, line.unitPrice(), line.quantity());
         }
-        return cartRepository.save(new Cart()).getId();
+        return cartRepository.save(cart).getId();
     }
 
     /// Guarantees that no cart with the given id exists.

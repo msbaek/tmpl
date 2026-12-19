@@ -335,7 +335,7 @@ property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 도메인 계산 (순수 계산 객체가 한 번에 한 규칙씩 일반화된다)
 
 - [x] 1. [G] 예제 4 — 빈 장바구니는 상품 합계·배송비·최종 결제 금액이 모두 0원이다 — Walking Skeleton
-- [ ] 2. [G] 예제 P2 — 라인 1개는 상품 합계에 배송비를 더한다 — Red 예상
+- [x] 2. [G] 예제 P2 — 라인 1개는 상품 합계에 배송비를 더한다 — Red 예상
 - [ ] 3. [G] 예제 P1 — 라인 여럿은 (단가 × 수량)을 합산한다 — Red 예상
 - [ ] 4. [G] 예제 B1 — 쿠폰을 상품 합계에서 차감한다 — Red 예상
 - [ ] 5. [G] 예제 5 — 쿠폰이 상품 합계를 넘으면 상품 잔액은 0원이고 초과분은 소멸한다 — Red 예상
@@ -378,7 +378,9 @@ property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 
 ## 진행 기록
 
-기어: mid
+기어: mid (폭발 반경(blast radius) high-stakes: 금액 계산 — 완료 시 적대적 리뷰) / 시작 커밋: f8935e1
+
+mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 대체한다. 사용자가 질문 최소화를 지시했다(2026-12-19). 커밋 단위는 mid 그대로다(테스트 1개의 Red·Green·Blue가 커밋 1개).
 
 ### 3. Walking Skeleton
 
@@ -450,7 +452,32 @@ raw body 승인과 관통 확인:
 - 항목 2: 라인 매핑(LAZY 컬렉션 + `CartRepositoryJpa.findById`의 `@EntityGraph`), `Cart`의 라인 생성자, `seedCart`의 라인 저장(라인마다 다른 상품 ID 부여), `carts.sql`의 라인 삭제(FK 순서).
 - 항목 13: `ensureNoCart`. id가 DB에서 생성되고 DB가 실행 사이에 공유되므로 id 999가 존재할 수 있다. 존재 여부를 가정하지 않고 삭제한다.
 
+### 4.2 예제 P2 — 라인 1개
+
+Red 단계의 인터페이스 결정:
+
+- `.feature`에서 P2 Examples의 `@pending`을 해제했다.
+- `seedCart`는 `new Cart()` 후 라인마다 `cart.addLine(productId, unitPrice, quantity)`를 호출한다. 상품 ID는 라인 순번(1부터)으로 부여해 장바구니 안에서 중복되지 않는다(규칙 3).
+- `Cart.addLine(long productId, long unitPrice, int quantity)`는 아직 없어 컴파일 실패로 Red가 된다. Green이 라인 매핑과 합산·배송비를 구현한다.
+
+Green의 결정:
+
+- 라인은 `@Embeddable` record `CartLine`을 `@ElementCollection`(LAZY 기본)으로 매핑했다. 라인은 식별자가 없는 `Cart` 내부 구성이라 별도 엔티티·repository가 필요 없다(RP-1).
+- `CartRepositoryJpa.findById`에 `@EntityGraph(attributePaths = "lines")`를 추가했다. SQL은 `cart left join cart_line` 쿼리 1건이다. `InMemoryCartRepository`의 복사는 라인을 포함한다.
+- 계산은 라인 1개(첫 라인)의 단가×수량과 배송비 3,000만 구현했다. 라인 합산은 항목 3(P1)이 Red로 드러내도록 일반화하지 않았다.
+
+사이클 검토(메인 세션):
+
+- Blue가 주석과 이 절에 "무료 배송 규칙"을 적었다. `## 규칙`에 없는 요구사항이어서 삭제했다.
+- Green이 `cart_line`에 `(cart_id, product_id)` 유니크 제약을 추가했다. 이 제약을 요구하는 실패 테스트가 없고 미확정 1(규칙 3 위반의 거부 지점은 담기 기능을 구현할 때 결정)과 어긋나므로 제거했다.
+
+Blue의 결정:
+
+- 배송비 3,000을 `SHIPPING_FEE` 상수로 이름 붙였다(규칙 5).
+- Walking Skeleton 단계를 설명하던 `Cart`·`CartTotalController`의 주석을 현재 상태(라인 매핑, 단일 라인 계산)로 갱신했다.
+
 ## 배움 로그
 
 - Cucumber Step의 수치 단언은 응답 본문에 필드가 추가돼도 통과한다. 실패 주입에서 raw body 승인 테스트만 실패했다. 그래서 직렬화 포맷은 raw body 승인 테스트가 커버한다.
 - Hibernate는 id만 있는 엔티티를 `insert into cart values ( )`로 저장한다. MySQL은 이 문장을 실행한다.
+- 항목 2: `ddl-auto: update`는 엔티티에서 제거한 제약을 DB에서 삭제하지 않는다. Green 실행 중 생성된 `cart_line`의 `(cart_id, product_id)` 유니크 제약이 로컬 docker MySQL에 남아 있다. 새로 만든 DB에는 이 제약이 없다. 테스트는 라인마다 다른 상품 ID를 사용하므로 두 상태에서 결과가 같다.

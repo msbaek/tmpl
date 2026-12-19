@@ -11,12 +11,14 @@ import org.springframework.web.bind.annotation.RestController;
 /// touches the entity. Cart lines, once mapped, stay LAZY and are loaded explicitly with
 /// @EntityGraph on the repository query; mapping them to the DTO happens inside this boundary.
 ///
-/// The cart is read from the database through the port. The amounts are the result for an
-/// empty cart, the only slice the skeleton covers. The calculation rules (line sum, shipping fee,
-/// coupon, mileage) are added one test at a time in the RGB cycle.
+/// The cart is read from the database through the port. The calculation covers an empty cart and
+/// a single line with the flat shipping fee. The remaining rules (line sum, coupon, mileage)
+/// are added one test at a time in the RGB cycle.
 /// A missing cart is not handled yet: the 404 arrives with its own scenario.
 @RestController
 public class CartTotalController {
+
+    private static final long SHIPPING_FEE = 3000;
 
     private final CartRepository cartRepository;
 
@@ -27,8 +29,14 @@ public class CartTotalController {
     @GetMapping("/carts/{cartId}/total")
     @Transactional(readOnly = true)
     public CartTotalResponse total(@PathVariable Long cartId) {
-        cartRepository.findById(cartId).orElseThrow();
-        return new CartTotalResponse(0, 0, 0);
+        Cart cart = cartRepository.findById(cartId).orElseThrow();
+        if (cart.getLines().isEmpty()) {
+            return new CartTotalResponse(0, 0, 0);
+        }
+        // Minimal for one line (example P2): summing several lines arrives with example P1.
+        CartLine line = cart.getLines().get(0);
+        long itemsTotal = line.unitPrice() * line.quantity();
+        return new CartTotalResponse(itemsTotal, SHIPPING_FEE, itemsTotal + SHIPPING_FEE);
     }
 
     /// shippingFee is what the customer pays after mileage; paymentAmount is the final amount to pay.

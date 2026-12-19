@@ -22,12 +22,20 @@ public class InMemoryCartRepository implements CartRepository {
     @Override
     public Cart save(Cart cart) {
         Long id = cart.getId() != null ? cart.getId() : nextId.getAndIncrement();
-        carts.put(id, new Cart(id));
-        return new Cart(id);
+        carts.put(id, copyOf(id, cart));
+        return copyOf(id, cart);
     }
 
     @Override
     public Optional<Cart> findById(Long id) {
-        return Optional.ofNullable(carts.get(id)).map(stored -> new Cart(stored.getId()));
+        return Optional.ofNullable(carts.get(id)).map(stored -> copyOf(stored.getId(), stored));
+    }
+
+    private Cart copyOf(Long id, Cart source) {
+        Cart copy = new Cart(id);
+        for (CartLine line : source.getLines()) {
+            copy.addLine(line.productId(), line.unitPrice(), line.quantity());
+        }
+        return copy;
     }
 }
