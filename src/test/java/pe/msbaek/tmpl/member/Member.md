@@ -8,7 +8,7 @@
 > 이 문서의 절 구성은 플러그인의 현행 Web App 템플릿(8단계)과 같다.
 >
 > 체크박스는 **실제 상태**를 반영한다 — 도메인 규칙이 없는 skeleton이라 1·2·4는
-> 의도적으로 비어 있다. 8의 미수행 사유는 진행 기록에 적었다.
+> 의도적으로 비어 있다.
 
 ## 전체적인 절차
 - [ ] 1. 앵커 작성 (규칙 + 예제 검산표 + 미확정)
@@ -18,7 +18,7 @@
 - [x] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
 - [x] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
 - [x] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
-- [ ] 8. 하드닝 게이트 (① CRAP·DRY 분석 → ② /system-wide-refactoring → ③ mutation 대표 파일 1개 — 제안만, 실행은 사용자 결정)
+- [x] 8. 하드닝 게이트 (① CRAP·DRY 분석 → ② /system-wide-refactoring → ③ mutation 대표 파일 1개 — 제안만, 실행은 사용자 결정)
 
 ## 규칙
 
@@ -44,7 +44,6 @@ _(없음)_
   Protocol Driver에 Steps를 위임한다.)_
 - 4단계 테스트 구현 — _(RGB 사이클 없음)_ 저장소 계약 테스트 목록은 `MemberRepositoryContractTest.java` 상단 `///` 체크리스트가
   정본이다.
-- 8단계 하드닝 게이트 — 미수행. 이 문서의 이전 판은 7·8단계가 없는 구 템플릿 형식이었다. 저장소에는 하드닝 게이트(CRAP·DRY 분석, `/system-wide-refactoring`, mutation)의 제안이나 실행 기록이 없다.
 
 ### 3. Walking Skeleton
 
@@ -148,10 +147,30 @@ _(없음)_
 - 코드 스멜: `web.GlobalExceptionHandler`가 기능 패키지 `member`를 import한다.
 - 코드 스멜: 예외 메시지가 응답 detail로 client에 반환된다.
 - 코드 스멜: `MemberRepository.save`와 `InMemoryMemberRepository.clear()`에는 production 호출처가 없다.
-- 코드 스멜: `PrettySqlFormatter`는 Hibernate `internal` 패키지에 의존하고 테스트가 없다.
+- 코드 스멜: `PrettySqlFormatter`는 Hibernate `internal` 패키지에 의존한다. 테스트는 8단계에서 추가했다.
 - M1~M4 수정 리뷰: `DefaultProfileSettingsTest`는 정확한 key 철자만 검사한다.
 - M1~M4 수정 리뷰: `inMemory` 테스트는 트랜잭션 경계를 검증하지 않는다.
 - M1~M4 수정 리뷰: 애플리케이션 handler와 Spring MVC 예외 처리가 처리하지 않는 예외(처리되지 않은 RuntimeException)는 ProblemDetail이 아닌 오류 본문(servlet container의 `/error` dispatch 경로)을 받는다.
+
+### 8. 하드닝 게이트
+
+- 8단계는 제안만 하는 단계다. 이 샘플에서는 저자의 결정으로 실행했다(2026-12-19).
+- 도구는 crap4java, dry4java, mutate4java의 jar를 직접 실행했다. 세 도구 모두 Gradle 프로젝트에서 동작했다.
+- `.feature`가 없으므로 Gherkin mutation은 대상이 없다.
+
+| 단계 | 명령 | 결과 |
+|---|---|---|
+| ① DRY 점검 | `java -jar dry4java.jar src` | 중복 후보 0건 |
+| ① CRAP 점검 | `java -jar crap4java.jar` | 최고 4.0(`PrettySqlFormatter.formatMessage`, `isDdl`). 임계 8.0을 넘는 메서드 0건 |
+| ② 구조 정리 | `/system-wide-refactoring` | ①이 지목한 대상이 없어 실행하지 않았다 |
+| ③ mutation | `java -jar mutate4java.jar src/main/java/pe/msbaek/tmpl/config/PrettySqlFormatter.java --max-workers 1` | 1차: 12건 중 8건 생존, 4건은 timeout으로 제거 판정. `PrettySqlFormatterTest` 추가 후 2차: 12건 제거, 생존 0건 |
+
+- 대상 파일은 CRAP 점수가 가장 높은 `PrettySqlFormatter`로 정했다.
+- 1차 실행에서 생존한 8건은 이 클래스의 출력을 단언하는 테스트가 없다는 사실을 보여줬다. 실제 DB 테스트는 SQL 로깅의 부수 효과로 이 코드를 실행했을 뿐이다.
+- `PrettySqlFormatterTest`는 Spring context 없이 실행된다. 이 테스트는 select 블록, DDL 4종, 6자 미만 문장의 출력 전체를 승인한다. null과 공백 입력은 빈 문자열을 단언한다.
+- 2차 실행의 12건 중 4건은 여전히 timeout으로 제거 판정됐다. 이 4건은 식을 null로 바꾸는 mutant 3건(19·20·28행)과 16행의 `||`를 `&&`로 바꾸는 mutant 1건이다. timeout의 원인은 확인하지 않았다.
+- mutate4java는 실행 후 대상 소스 파일 끝에 `mutate4java-manifest` 주석을 추가한다. 이 주석은 커밋하지 않았다.
+- mutate4java의 worker는 프로젝트 사본에서 전체 테스트를 실행한다. 이 과정에서 `worker-1` compose project의 MySQL container가 새로 생성됐다. 실행 뒤 이 container와 network를 삭제했다.
 
 ## 배움 로그
 
@@ -162,3 +181,5 @@ _(없음)_
 - diff 도구 reporter(`GenericDiffReporter`)는 첫 실패 실행에서 빈 `.approved.txt`를 생성한다. 응답 본문이 비어 있으면 재실행이 그 빈 파일과 비교해 통과한다. 그래서 재실행 전에 그 파일을 삭제하거나 확인한다.
 - p6spy 스타터는 기본값으로 bound value를 포함한 SQL을 로깅한다(`enable-logging` 기본값 true). 그래서 기본 설정이 이 값을 명시적으로 끈다.
 - `spring-boot-docker-compose`는 classpath에 있으면 기본으로 활성화된다. 그래서 기본 설정이 끄고 `local` profile이 켠다.
+- CRAP 점수가 임계값 아래여도 테스트가 그 코드를 단언한다는 뜻이 아니다. `PrettySqlFormatter`는 coverage 91%였지만 mutation 12건 중 8건이 생존했다.
+- mutate4java의 worker는 `local` profile의 docker compose를 별도 project로 기동한다. 실행 전후의 `docker ps`를 비교해 이번 실행이 만든 container만 삭제한다.
