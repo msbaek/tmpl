@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- 기대값 수치는 `docs/cart-plan-input.md` §2a의 예제 1~5·P1·P2만 사용한다. 최종 결제 금액은 예제 1~5가 20,000 / 2,000 / 0 / 0 / 3,000, P1이 28,000, P2가 11,000이다.
+- 기대값 수치는 `docs/cart-plan-input.md` §2a의 예제 1~5·P1·P2·B1~B3만 사용한다. 정본은 앵커 문서 `src/test/java/pe/msbaek/tmpl/ordering/CalculateCartTotal.md`의 `## 예제 (검산표)`다.
 - 진행 방식(2026-12-19 사용자 지시): 사용자 질문을 최소화한다. skill의 질의응답과 단계별 승인은 권장안을 적용하고 문서에 "권장안 적용"으로 기록한다. 수치 정본은 사용자가 확인한 예제만 사용한다.
 - 원천은 설치된 플러그인의 `~/.claude/plugins/cache/msbaek-claude-plugins/msbaek-tdd/1.53.0/skills/tdd-plan-input/references/example-cart.md`다.
 - 이 Phase의 구현 범위는 합계 계산이다. 주문 전환, `Order`, stock BC, 이벤트는 구현하지 않는다(Phase 3).
@@ -143,15 +143,15 @@ Expected: 세 값이 같다.
 - Consumes: Task 2의 `<package>`
 - Produces: 앵커(템플릿) 문서 경로. 이후 Task의 `<anchor>`
 
-- [ ] **Step 1: 대상 클래스 이름을 사용자가 확정한다**
+- [x] **Step 1: 대상 클래스 이름을 사용자가 확정한다**
 
 `/tdd web-app`의 FQCN은 use case 이름이다(플러그인 예: `com.example.basket.CreateShoppingBasket`). 합계 계산 use case의 클래스 이름을 `AskUserQuestion`으로 묻는다. 후보는 plan-input §3의 용어로 구성한다.
 
-- [ ] **Step 2: `/tdd web-app pe.msbaek.tmpl.<package>.<Class>`를 실행한다**
+- [x] **Step 2: `/tdd web-app pe.msbaek.tmpl.<package>.<Class>`를 실행한다**
 
 Expected: 템플릿 문서와 빈 테스트 클래스가 생성된다. 문서 형식이 `member/Member.md`와 같은 8단계다.
 
-- [ ] **Step 3: 컴파일을 확인한다**
+- [x] **Step 3: 컴파일을 확인한다**
 
 Run: `./gradlew compileTestJava`
 Expected: `BUILD SUCCESSFUL`
@@ -167,21 +167,21 @@ Expected: `BUILD SUCCESSFUL`
 - Consumes: `docs/cart-plan-input.md`, `docs/cart-boundaries.md`, `<anchor>`
 - Produces: 승인된 도메인 규칙·User Story, Gherkin 초안, unit test 목록(Degenerate → General 순서)
 
-- [ ] **Step 1: `/tdd-plan <anchor> --full`을 실행한다. 요구사항 원천으로 `docs/cart-plan-input.md`를 제시한다**
+- [x] **Step 1: `/tdd-plan <anchor> --full`을 실행한다. 요구사항 원천으로 `docs/cart-plan-input.md`를 제시한다**
 
 범위는 합계 계산이다. 주문 전환은 이 plan의 User Story에 포함하지 않는다.
 `<anchor>` 상단에 `경계 기록: docs/cart-boundaries.md` 줄이 있는지 확인한다.
 
-- [ ] **Step 2: 단계 1(tdd-domain-modeler) → 사용자 승인 → 커밋**
-- [ ] **Step 3: 단계 2(tdd-example-designer) → 사용자 승인 → 커밋**
+- [x] **Step 2: 단계 1(tdd-domain-modeler) → 사용자 승인 → 커밋**
+- [x] **Step 3: 단계 2(tdd-example-designer) → 사용자 승인 → 커밋**
 
-- [ ] **Step 4: gate — Gherkin Examples의 수치를 원천과 대조한다**
+- [x] **Step 4: gate — Gherkin Examples의 수치를 원천과 대조한다**
 
 Examples의 각 행에 대해 (입력, 기대 최종 금액)을 `docs/cart-plan-input.md` §2a의 예제와 대조한 표를 사용자에게 제시한다.
 Expected: 모든 행이 예제 번호 또는 Task 1 Step 3에서 사용자가 계산한 예제를 가리킨다. 출처 없는 행이 0건이다.
 
-- [ ] **Step 5: 단계 3(tdd-test-list) → 사용자 승인 → 커밋**
-- [ ] **Step 6: tdd-plan-critic 검증. critical·major 발견은 해당 단계 agent를 다시 호출해 반영하고 재검증한다**
+- [x] **Step 5: 단계 3(tdd-test-list) → 사용자 승인 → 커밋**
+- [x] **Step 6: tdd-plan-critic 검증. critical·major 발견은 해당 단계 agent를 다시 호출해 반영하고 재검증한다**
 
 Expected: critic 결과에 critical·major가 0건이다. 수용한 minor는 `<anchor>`에 기록한다.
 
