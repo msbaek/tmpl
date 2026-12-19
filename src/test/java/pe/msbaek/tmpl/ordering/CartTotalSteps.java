@@ -7,6 +7,8 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import org.approvaltests.Approvals;
 import org.approvaltests.core.Options;
+import org.approvaltests.namer.ApprovalNamer;
+import org.approvaltests.namer.NamerWrapper;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -19,6 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class CartTotalSteps {
 
     private static final String OMITTED = "없음";
+    /// Relative to the Gradle project directory, the working directory of the test task.
+    private static final String APPROVED_FILES_DIRECTORY = "src/test/java/pe/msbaek/tmpl/ordering";
 
     private final CartTotalApi api;
 
@@ -101,7 +105,17 @@ public class CartTotalSteps {
     public void bodyIsProblemDetail() {
         assertThat(MediaType.parseMediaType(response.contentType()).isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .isTrue();
-        Approvals.verify(response.body(), new Options().forFile().withAdditionalInformation(approvalKey));
+        Approvals.verify(response.body(), new Options().forFile().withNamer(approvalNamer()));
+    }
+
+    /// Names the approved file explicitly: CartTotalSteps.bodyIsProblemDetail.<scenario id>.approved.txt next to this class.
+    /// ApprovalTests' default namer walks the stack for a method annotated with @Test and fails inside a
+    /// Cucumber step ("Could not find Junit/TestNg TestCase"); forFile().withAdditionalInformation() and
+    /// withBaseName() both start from that default namer, so the namer is supplied directly instead.
+    private ApprovalNamer approvalNamer() {
+        return new NamerWrapper(
+                () -> "CartTotalSteps.bodyIsProblemDetail." + approvalKey,
+                () -> APPROVED_FILES_DIRECTORY);
     }
 
     /// Parses "10000×2 + 5000×1" into lines (unit price x quantity).
