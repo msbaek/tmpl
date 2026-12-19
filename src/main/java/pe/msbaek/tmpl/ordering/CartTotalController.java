@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 ///
 /// The cart is read from the database through the port. The calculation covers an empty cart and
 /// several lines summed as unit price x quantity, with the flat shipping fee, and a coupon deducted
-/// from the items total (omitted coupon means 0). The remaining rules (mileage) are added one test
+/// from the items total (omitted coupon means 0; the items balance never goes below 0). The remaining rules (mileage) are added one test
 /// at a time in the RGB cycle.
 /// A missing cart is not handled yet: the 404 arrives with its own scenario.
 @RestController
@@ -36,7 +36,9 @@ public class CartTotalController {
             return new CartTotalResponse(0, 0, 0);
         }
         long itemsTotal = sumOfLines(cart);
-        return new CartTotalResponse(itemsTotal, SHIPPING_FEE, itemsTotal - coupon + SHIPPING_FEE);
+        // A coupon larger than the items total leaves 0 for items; the excess expires.
+        long itemsAfterCoupon = Math.max(itemsTotal - coupon, 0);
+        return new CartTotalResponse(itemsTotal, SHIPPING_FEE, itemsAfterCoupon + SHIPPING_FEE);
     }
 
     private long sumOfLines(Cart cart) {
