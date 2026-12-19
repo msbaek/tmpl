@@ -347,7 +347,7 @@ property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 
 입력 처리와 거부 (web 계층, API 수준 테스트. 거부는 응답 본문 raw 승인)
 
-- [ ] 11. [U] 쿠폰 0·마일리지 0을 명시한 요청은 생략한 요청과 같은 결과다 (기대값 예제 P2) — Green 예상
+- [x] 11. [U] 쿠폰 0·마일리지 0을 명시한 요청은 생략한 요청과 같은 결과다 (기대값 예제 P2) — Green 예상
 
 - [ ] 12. [G] 거부-2 — 숫자가 아닌 식별자는 400으로 거부한다 — Green 예상(Spring 기본 동작)
 - [ ] 13. [G] 거부-1 — 저장되지 않은 장바구니는 404로 거부한다 — Red 예상
@@ -576,6 +576,12 @@ Blue의 결정:
 - Guard Clauses: 빈 장바구니의 early return은 유지했다. 빈 장바구니는 배송비도 0원이므로 이후 계산과 다른 결과를 내는 별도 경우다.
 - Chunk Statements: 상품 합계, 쿠폰, 마일리지, 배송비 잔액, 응답 조립을 빈 줄로 구분했다.
 - Domain Logic 이동(계산을 `Cart`나 계산 객체로 옮기는 것)은 Blue 범위 밖이라 하지 않았다.
+
+### 4.11 쿠폰 0·마일리지 0 명시 (Green 예상)
+
+- 테스트: `CartTotalApiTest.returnsSameBodyWhenZeroCouponAndMileageAreExplicit`이다. `coupon=0`·`mileage=0`을 명시한 요청의 raw body를 승인한다.
+- 시드: `sql/cart-with-line.sql`이 id 900001의 장바구니와 8,000원 × 1 라인을 넣는다. 이 장바구니의 행만 삭제하고 다시 넣는다.
+- 결과: 프로덕션 변경 없이 통과했다. 본문은 `{"itemsTotal":8000,"shippingFee":3000,"paymentAmount":11000}`로 예제 P2의 세 값과 같다. 예상과 같았다.
 
 ## 배움 로그
 

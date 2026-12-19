@@ -42,4 +42,14 @@ class CartTotalApiTest {
         assertThat(response.status()).isEqualTo(200);
         Approvals.verify(response.body());
     }
+
+    @Test
+    @Sql("/sql/cart-with-line.sql")
+    @DisplayName("쿠폰 0·마일리지 0을 명시한 요청의 응답 본문은 승인된 직렬화 포맷과 같다")
+    void returnsSameBodyWhenZeroCouponAndMileageAreExplicit() throws Exception {
+        CartTotalApi.ApiResponse response = cartTotalApi().calculateTotal("900001", "0", "0");
+
+        assertThat(response.status()).isEqualTo(200);
+        Approvals.verify(response.body());
+    }
 }

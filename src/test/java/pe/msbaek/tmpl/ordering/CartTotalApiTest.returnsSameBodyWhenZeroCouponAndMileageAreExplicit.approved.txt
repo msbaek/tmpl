@@ -1,0 +1,1 @@
+{"itemsTotal":8000,"shippingFee":3000,"paymentAmount":11000}
