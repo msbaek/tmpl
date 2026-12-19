@@ -138,7 +138,7 @@ POST checkout
 |---|---|---|---|
 | 0 (완료, 2026-12-19) | msbaek-claude-plugins | 경계 식별 reference(BC·aggregate·repository 기준). 식별 기록을 생성하는 주체(skill·agent)와 절차. `example-cart.md` 적용 예. 버전 증가 | 기존 Python 테스트 통과. plugin 구조 검증 통과. reference의 각 기준에 공개 출처(저자·제목)가 표기되고 사용자가 출처를 확인. 릴리스 후 로컬 설치본의 버전이 증가한 버전과 일치 |
 | 1 | tmpl | `CLAUDE.md`, 기법→파일·커밋 색인, 색인 검증 스크립트, README에 사용 방식·색인 링크 추가(범위 서술은 Phase 2에서 수정, 판정 기준은 유지), `Member.md`를 현행 템플릿 형식으로 이관 | 색인의 모든 경로·커밋 URL이 실제로 존재(스크립트로 확인). 이 시점의 색인은 `member` 샘플만 다룬다 |
-| 2 | tmpl | plan-input(합계 계산 범위의 미확정 해소), 경계 식별 기록(`/tdd-boundaries`가 작성하는 `<topic>-boundaries.md`), 합계 계산의 `--full` plan 산출물(도메인 규칙·User Story·Gherkin·unit test 목록·critic 검증), `.feature` + Four Layer, `Cart` Walking Skeleton(실제 DB), 합계 계산 구현(mid 기어) | `./gradlew test` 통과. 합계 계산 시나리오에 `@pending` 없음. 예제 1~5 수치가 Examples와 일치 |
+| 2 | tmpl | plan-input(합계 계산 범위의 미확정 해소), 경계 식별 기록(`/tdd-boundaries`가 작성하는 `<topic>-boundaries.md`), 합계 계산의 `--full` plan 산출물(도메인 규칙·User Story·Gherkin·unit test 목록·critic 검증), `.feature` + Four Layer, `Cart` Walking Skeleton(실제 DB), 합계 계산 구현(mid 기어) | `./gradlew test` 통과. 합계 계산 시나리오에 `@pending` 없음. `docs/cart-plan-input.md`의 예제 P1·P2·4 수치가 Examples와 일치(쿠폰·마일리지와 예제 1·2·3·5는 후속 plan, §7.1의 13번) |
 | 3 | tmpl | plan-input(체크아웃 미확정 해소, 1.53.0 `example-cart.md`의 변경된 규칙 기준), 경계 식별 기록 갱신(§5.2의 Phase 3 미확정), 체크아웃의 `--full` plan 산출물, 체크아웃 구현(mid 기어), stock BC, Spring application event를 사용한 재고 차감과 주문 취소(보상), JPA 완성, 계약 테스트, 적대적 리뷰, 하드닝 게이트 제안 | `./gradlew test` 통과. 예제 6a·6b·7과 차감 실패 규칙(주문 취소, 전부 차감 또는 전부 거절)의 시나리오가 `.feature`에서 green. aggregate root마다 repository 하나(`CartRepository`, `OrderRepository`, `ProductRepository`) |
 | 4 | tmpl | 모방 효과 검증 절차와 1회 결과 | 아래 §7 |
 | 5 | msbaek-claude-plugins | references에 tmpl 장바구니 코드의 GitHub URL 인용 추가. 실측으로 확인된 차이 반영 | 인용 URL이 모두 존재 |
@@ -205,6 +205,9 @@ Phase 0 → Phase 2 반영 경로:
 | 10 | 부분 부족 | 상품이 둘 이상인 주문에서 일부만 부족하면 전부 차감하지 않는다 (2026-12-19) |
 | 11 | 이벤트 전달 수단 | Spring application event (2026-12-19, 플러그인 기록 예 D10) |
 | 12 | 경계 | ordering(`Cart`, `Order`) + stock(`Product`), repository 3개. BC가 다르면 기본은 이벤트 처리다 (2026-12-19) |
+
+| 13 | Phase 2의 합계 계산 범위 | 쿠폰·마일리지를 제외한다(상품 합계 + 배송비). 쿠폰·마일리지 규칙과 예제 1·2·3·5는 후속 plan에서 구현한다. 사용자 답변: "이번 예제는 loop10과의 비교를 위한 것이니 너무 로직을 복잡하게 하지 말자" (2026-12-19) |
+| 14 | 장바구니 구조와 합계 계산 요청 | 장바구니 안에서 상품은 유일하다. 합계 계산은 저장된 장바구니를 식별자로 조회한다. 결과는 상품 합계·배송비·최종 결제 금액이다. 없는 장바구니는 404, 숫자가 아닌 식별자는 400이다 (2026-12-19, `docs/cart-plan-input.md` §2a) |
 
 8~12번은 플러그인 세션에서 결정됐다. 원문은 플러그인 1.53.0 `example-cart-boundaries.md`의 "사용자 답변"이다.
 

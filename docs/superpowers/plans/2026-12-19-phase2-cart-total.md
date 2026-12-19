@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. 이 plan의 Task는 사용자 질의응답과 단계별 승인을 포함한다. subagent에 Task 전체를 위임하지 않는다.
 
-**Goal:** `./gradlew test`가 통과하고, 합계 계산 시나리오에 `@pending`이 없으며, `.feature` Examples의 수치가 `example-cart.md` 예제 1~5와 일치한다. 경계 식별 기록 문서가 존재하고 모든 결정의 다섯 항목이 채워져 있다.
+**Goal:** `./gradlew test`가 통과하고, 합계 계산 시나리오에 `@pending`이 없으며, `.feature` Examples의 수치가 `docs/cart-plan-input.md` §2a의 예제 P1·P2·4와 일치한다. 경계 식별 기록 문서가 존재하고 모든 결정의 다섯 항목이 채워져 있다.
 
 **Architecture:** msbaek-tdd 1.53.0의 skill을 `/tdd-plan-input` → `/tdd-boundaries` → `/tdd web-app` → `/tdd-plan --full` → `/tdd-rgb --gear=mid` 순서로 실행한다. 클래스 이름, 패키지 이름, HTTP 형상, unit test 목록은 그 skill의 산출물이 정한다. 이 plan은 실행 순서, 산출물 경로, 단계 사이의 통과 조건(gate), 검증 명령을 정한다.
 
@@ -12,7 +12,8 @@
 
 ## Global Constraints
 
-- 기대값 수치는 `example-cart.md` §2a의 예제 1~5만 사용한다. 최종 결제 금액은 순서대로 20,000 / 2,000 / 0 / 0 / 3,000이다. 예제가 없는 경계 조건의 수치는 사용자에게 계산을 요청한다(spec §8).
+- 범위 변경(2026-12-19, Task 1의 사용자 결정): Phase 2는 쿠폰·마일리지가 없는 합계 계산(상품 합계 + 배송비)만 구현한다. 쿠폰·마일리지 규칙과 예제 1·2·3·5는 후속 plan에서 구현한다.
+- 기대값 수치는 `docs/cart-plan-input.md` §2a의 예제 P1·P2·4만 사용한다. (상품 합계 / 배송비 / 최종 결제 금액)은 P1 = 25,000 / 3,000 / 28,000, P2 = 8,000 / 3,000 / 11,000, 예제 4 = 0 / 0 / 0이다. 예제가 없는 경계 조건의 수치는 사용자에게 계산을 요청한다(spec §8).
 - 원천은 설치된 플러그인의 `~/.claude/plugins/cache/msbaek-claude-plugins/msbaek-tdd/1.53.0/skills/tdd-plan-input/references/example-cart.md`다.
 - 이 Phase의 구현 범위는 합계 계산이다. 주문 전환, `Order`, stock BC, 이벤트는 구현하지 않는다(Phase 3).
 - 요구사항에 없는 API·클래스·인프라를 억지로 만들어내지 않는다(spec §2 Anti-goal, `CLAUDE.md` 규칙).
@@ -62,18 +63,18 @@
 - Consumes: 플러그인 `example-cart.md`(1.53.0)
 - Produces: `docs/cart-plan-input.md`. §1 TDD 유형 = `web-app`. §6에서 합계 계산의 미확정이 해소된 상태
 
-- [ ] **Step 1: 브랜치를 생성한다**
+- [x] **Step 1: 브랜치를 생성한다**
 
 Run: `git switch -c samples/phase2-cart-total main`
 Expected: `Switched to a new branch 'samples/phase2-cart-total'`
 
-- [ ] **Step 2: `/tdd-plan-input`을 실행한다**
+- [x] **Step 2: `/tdd-plan-input`을 실행한다**
 
 인자는 플러그인 `example-cart.md`의 절대 경로다. 저장 경로는 `docs/cart-plan-input.md`를 제안한다.
 문서는 합계 계산과 주문 전환을 모두 포함한다(경계 식별이 §2b를 필요로 한다).
 플러그인 문서의 템플릿 설명(인용 블록, "tdd-plan 소비 매핑", 용어집의 일반 설명)을 옮길지는 skill 절차를 따른다.
 
-- [ ] **Step 3: 합계 계산의 미확정을 사용자가 결정한다**
+- [x] **Step 3: 합계 계산의 미확정을 사용자가 결정한다**
 
 이 Phase에서 결정할 항목(spec §5.2 표):
 
@@ -86,10 +87,10 @@ Expected: `Switched to a new branch 'samples/phase2-cart-total'`
 
 주문 전환의 미확정(§6-2, §6-4, §6-5, §6-6)은 §6에 남긴다. 결정 시점은 Phase 3이다.
 
-- [ ] **Step 4: gate — skill의 자체 점검이 통과했는지 확인한다**
+- [x] **Step 4: gate — skill의 자체 점검이 통과했는지 확인한다**
 
 Run: `grep -c "예제 [1-5] " docs/cart-plan-input.md; grep -n "20,000\|2,000\|3,000" docs/cart-plan-input.md | head`
-Expected: 예제 1~5가 존재하고 최종 결제 금액이 20,000 / 2,000 / 0 / 0 / 3,000이다. 사용자가 계산하지 않은 수치가 없다.
+Expected: 예제 1~5(원천)와 예제 P1·P2(Phase 2)가 존재한다. 사용자가 확인하지 않은 수치가 없다.
 
 - [ ] **Step 5: 커밋한다**
 
@@ -248,9 +249,9 @@ Expected: `BUILD SUCCESSFUL`. 합계 계산 `.feature`에 `@pending`이 0건이�
 
 발견은 실행으로 확인한 뒤 문서에 적는다. Major 이상은 실패하는 테스트를 먼저 작성하고 수정한다. 수용하는 발견은 사용자가 결정한다.
 
-- [ ] **Step 2: `.feature` Examples를 예제 1~5와 다시 대조한다**
+- [ ] **Step 2: `.feature` Examples를 예제 P1·P2·4와 다시 대조한다**
 
-Expected: 최종 결제 금액 20,000 / 2,000 / 0 / 0 / 3,000이 Examples에 있고 green이다.
+Expected: 최종 결제 금액 28,000 / 11,000 / 0이 Examples에 있고 green이다. 쿠폰·마일리지 시나리오가 없다.
 
 - [ ] **Step 3: 범위를 점검한다**
 
