@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Verifies the file links and commit links of a markdown technique index.
+# Verifies the file links and commit links of a markdown technique catalog.
 #
-# Usage: scripts/verify-index.sh [index-file]
-#   default index: <repo root>/docs/technique-index.md
+# Usage: scripts/verify-catalog.sh [catalog-file]
+#   default catalog: <repo root>/docs/technique-catalog.md
 #
 # - File link: a `](target)` whose target does not start with http://, https://, # or mailto:.
-#   The `#anchor` part is stripped; relative targets resolve against the index file's directory.
+#   The `#anchor` part is stripped; relative targets resolve against the catalog file's directory.
 # - Commit link: https://github.com/msbaek/tmpl/commit/<7-40 hex>, checked with
 #   `git merge-base --is-ancestor <hash> origin/main` (local refs only, no fetch).
 #   The hash may be followed only by a `#anchor`.
@@ -21,22 +21,22 @@
 # - `commit_prefix` names the repository whose commit URLs are checked. A project copied from
 #   this repository changes it to its own GitHub commit URL prefix.
 #
-# Exit code: 0 = all links valid, 1 = at least one missing or malformed, 2 = index file not found.
+# Exit code: 0 = all links valid, 1 = at least one missing or malformed, 2 = catalog file not found.
 set -u
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-index="${1:-$repo_root/docs/technique-index.md}"
+catalog="${1:-$repo_root/docs/technique-catalog.md}"
 
-if [ ! -f "$index" ]; then
-  echo "index not found: $index" >&2
+if [ ! -f "$catalog" ]; then
+  echo "catalog not found: $catalog" >&2
   exit 2
 fi
 
-index_dir="$(cd "$(dirname "$index")" && pwd)"
+catalog_dir="$(cd "$(dirname "$catalog")" && pwd)"
 commit_prefix='https://github.com/msbaek/tmpl/commit/'
 
 # All link targets, one per line: `](target)` -> `target`.
-targets="$(grep -oE '\]\([^)]+\)' "$index" | sed -E 's/^\]\((.*)\)$/\1/')"
+targets="$(grep -oE '\]\([^)]+\)' "$catalog" | sed -E 's/^\]\((.*)\)$/\1/')"
 
 files=""
 commits=""
@@ -84,7 +84,7 @@ while IFS= read -r path; do
   file_count=$((file_count + 1))
   case "$path" in
     /*) resolved="$path" ;;
-    *) resolved="$index_dir/$path" ;;
+    *) resolved="$catalog_dir/$path" ;;
   esac
   if [ ! -e "$resolved" ]; then
     echo "MISSING FILE: $path"

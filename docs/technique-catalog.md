@@ -1,4 +1,4 @@
-# 기법 색인
+# 기법 목록
 
 이 문서는 기법이 적용된 파일과 그 기법이 도입된 커밋의 목록이다.
 새 기능을 구현하기 전에 해당 기법의 파일을 읽고 같은 형태로 구현한다.
@@ -37,7 +37,7 @@
 - 도메인 규칙이 있는 RGB 사이클: `/tdd-rgb`를 따른다.
 - 경계 식별 기록(bounded context·aggregate·repository): 대응하는 플러그인 skill이 아직 없다. 이 기록이 필요하면 사용자에게 확인한다.
 
-## 색인 갱신 규칙
+## 기법 목록 갱신 규칙
 
-샘플을 추가·이동·삭제하는 커밋이 `origin/main`에 반영된 뒤 색인을 갱신하고 `bash scripts/verify-index.sh`를 실행한다.
+샘플을 추가·이동·삭제하는 커밋이 `origin/main`에 반영된 뒤 기법 목록을 갱신하고 `bash scripts/verify-catalog.sh`를 실행한다.
 파일 참조는 title 없는 inline 상대 경로 링크로 작성한다. 검증 스크립트는 reference 스타일 링크를 추출하지 않는다. 커밋 참조는 GitHub 커밋 URL로 작성한다. 검증 스크립트는 링크를 텍스트로 추출하므로 code span과 code block 안에는 markdown 링크 문법을 작성하지 않는다.

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Tests for scripts/verify-index.sh.
+# Tests for scripts/verify-catalog.sh.
 # Fixtures live under a mktemp -d directory; the repo working tree is never modified.
 set -u
 
 test_dir="$(cd "$(dirname "$0")" && pwd)"
 repo_root="$(cd "$test_dir/.." && pwd)"
-script="$test_dir/verify-index.sh"
+script="$test_dir/verify-catalog.sh"
 readme="$repo_root/README.md"
 commit_url="https://github.com/msbaek/tmpl/commit"
 
@@ -74,7 +74,7 @@ check external_url_ignored 0 "0 files, 0 commits, 0 failed" bash "$script" "$f"
 f="$(write_fixture other_cwd "[r]($readme)")"
 check runs_from_other_cwd 0 "" bash -c 'cd / && bash "$1" "$2"' _ "$script" "$f"
 
-check missing_index_exits_2 2 "" bash "$script" "$tmp/no-such-index.md"
+check missing_catalog_exits_2 2 "" bash "$script" "$tmp/no-such-catalog.md"
 
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

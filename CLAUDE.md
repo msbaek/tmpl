@@ -13,13 +13,13 @@
 - 기본 설정(`application.yaml`)에는 schema 관리와 SQL 로깅이 없다. docker compose는 `local` profile에서만 기동한다.
 - `InMemoryMemberRepositoryTest`는 Spring context를 생성하지 않는다. 이 테스트는 docker 없이 실행된다.
 - `MemberInMemoryApiTest`는 `inMemory` profile의 `@SpringBootTest`다. `inMemory` profile 테스트는 docker 없이 실행된다. `application-inMemory.yaml`이 DB 관련 auto-configuration을 제외한다.
-- `bash scripts/verify-index.sh`는 기법 색인의 파일 링크와 커밋 링크를 검증한다. 인자로 다른 markdown 파일을 지정할 수 있다.
+- `bash scripts/verify-catalog.sh`는 기법 목록의 파일 링크와 커밋 링크를 검증한다. 인자로 다른 markdown 파일을 지정할 수 있다.
 
 ## 구현 전에 읽을 것
 
-- [`docs/technique-index.md`](docs/technique-index.md)는 기법별로 그 기법을 보여주는 파일과 도입 커밋을 나열한다.
+- [`docs/technique-catalog.md`](docs/technique-catalog.md)는 기법별로 그 기법을 보여주는 파일과 도입 커밋을 나열한다.
 - 구현하려는 기능에 해당하는 기법의 파일을 먼저 읽는다.
-- 색인에 샘플이 없는 기법은 색인의 "아직 샘플이 없는 것" 절을 따른다.
+- 기법 목록에 샘플이 없는 기법은 기법 목록의 "아직 샘플이 없는 것" 절을 따른다.
 
 ## 규칙
 
@@ -37,17 +37,17 @@
 ## 이 저장소를 복사해 시작한 프로젝트
 
 - 샘플 패키지(`member`)는 실제 코드가 누적된 뒤 삭제한다.
-- 샘플 패키지를 삭제할 때 색인의 해당 행도 삭제한다.
+- 샘플 패키지를 삭제할 때 기법 목록의 해당 행도 삭제한다.
 - 샘플 패키지를 삭제할 때 `web/GlobalExceptionHandler`의 `MemberNotFoundException` 처리도 삭제한다.
-- 색인의 커밋 URL은 원본 저장소(msbaek/tmpl)를 가리킨다.
+- 기법 목록의 커밋 URL은 원본 저장소(msbaek/tmpl)를 가리킨다.
 - GitHub template·파일 복사처럼 커밋 히스토리를 유지하지 않는 복사로 시작한 프로젝트는 원본 저장소의 커밋을 포함하지 않는다.
 - 이 경우 `origin/main`은 없거나 그 프로젝트 자신의 히스토리다.
-- 이 경우 `scripts/verify-index.sh`의 `commit_prefix`를 그 프로젝트의 GitHub 커밋 URL 접두사로 변경한다.
+- 이 경우 `scripts/verify-catalog.sh`의 `commit_prefix`를 그 프로젝트의 GitHub 커밋 URL 접두사로 변경한다.
 - 변경 후 원본 저장소의 커밋 URL은 외부 URL로 간주되어 검사하지 않는다.
-- `scripts/verify-index.test.sh`의 커밋 관련 케이스는 원본 저장소의 커밋 `85fc300`에 의존한다. 복사본에서는 그 프로젝트의 커밋으로 변경한다.
+- `scripts/verify-catalog.test.sh`의 커밋 관련 케이스는 원본 저장소의 커밋 `85fc300`에 의존한다. 복사본에서는 그 프로젝트의 커밋으로 변경한다.
 - 파일 검사는 커밋 히스토리와 무관하게 유효하다.
 
 ## 샘플을 추가·변경할 때
 
 - 판정 기준은 플러그인 references다. 다른 예제 프로젝트를 판정 기준으로 사용하지 않는다.
-- 샘플을 추가·이동·삭제한 커밋이 `origin/main`에 반영된 뒤 색인을 갱신하고 `bash scripts/verify-index.sh`를 실행한다.
+- 샘플을 추가·이동·삭제한 커밋이 `origin/main`에 반영된 뒤 기법 목록을 갱신하고 `bash scripts/verify-catalog.sh`를 실행한다.

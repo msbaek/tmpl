@@ -49,7 +49,7 @@ docker compose는 `local` profile에서만 기동한다.
 | 테스트 목록은 코드와 같은 파일에 — `///` 체크리스트 | `MemberRepositoryContractTest` 상단 |
 | 실행 SQL 관찰 — p6spy + 정렬 포매터. SQL 로깅은 `local` profile에서만 켜진다 | `spy.properties`, `PrettySqlFormatter`, `application-local.yaml` |
 
-파일·커밋 단위 색인은 [`docs/technique-index.md`](docs/technique-index.md)에 있다.
+파일·커밋 단위 기법 목록은 [`docs/technique-catalog.md`](docs/technique-catalog.md)에 있다.
 
 ## 정본 문서
 
