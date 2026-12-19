@@ -3,6 +3,7 @@ package pe.msbaek.tmpl.ordering;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /// Skeleton-stage controller: procedural pass-through, no service layer.
@@ -12,8 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 /// @EntityGraph on the repository query; mapping them to the DTO happens inside this boundary.
 ///
 /// The cart is read from the database through the port. The calculation covers an empty cart and
-/// several lines summed as unit price x quantity, with the flat shipping fee. The remaining rules (coupon, mileage)
-/// are added one test at a time in the RGB cycle.
+/// several lines summed as unit price x quantity, with the flat shipping fee, and a coupon deducted
+/// from the items total (omitted coupon means 0). The remaining rules (mileage) are added one test
+/// at a time in the RGB cycle.
 /// A missing cart is not handled yet: the 404 arrives with its own scenario.
 @RestController
 public class CartTotalController {
@@ -28,13 +30,13 @@ public class CartTotalController {
 
     @GetMapping("/carts/{cartId}/total")
     @Transactional(readOnly = true)
-    public CartTotalResponse total(@PathVariable Long cartId) {
+    public CartTotalResponse total(@PathVariable Long cartId, @RequestParam(defaultValue = "0") long coupon) {
         Cart cart = cartRepository.findById(cartId).orElseThrow();
         if (cart.getLines().isEmpty()) {
             return new CartTotalResponse(0, 0, 0);
         }
         long itemsTotal = sumOfLines(cart);
-        return new CartTotalResponse(itemsTotal, SHIPPING_FEE, itemsTotal + SHIPPING_FEE);
+        return new CartTotalResponse(itemsTotal, SHIPPING_FEE, itemsTotal - coupon + SHIPPING_FEE);
     }
 
     private long sumOfLines(Cart cart) {
