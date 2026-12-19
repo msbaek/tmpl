@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 /// several lines summed as unit price x quantity, with the flat shipping fee, and a coupon deducted
 /// from the items total (omitted coupon means 0; the items balance never goes below 0), and mileage
 /// deducted from the items balance after the coupon (omitted mileage means 0), with any leftover
-/// mileage deducted from the shipping fee. The remaining rules
+/// mileage deducted from the shipping fee (the fee never goes below 0). The remaining rules
 /// are added one test at a time in the RGB cycle.
 /// A missing cart is not handled yet: the 404 arrives with its own scenario.
 @RestController
@@ -38,18 +38,25 @@ public class CartTotalController {
         if (cart.getLines().isEmpty()) {
             return new CartTotalResponse(0, 0, 0);
         }
+
         long itemsTotal = sumOfLines(cart);
+
         // A coupon larger than the items total leaves 0 for items; the excess expires.
-        long itemsAfterCoupon = Math.max(itemsTotal - coupon, 0);
+        long itemsBalanceAfterCoupon = deductWithFloor(itemsTotal, coupon);
+
         // Mileage is deducted from the items balance after the coupon, whether or not a coupon exists.
-        long itemsAfterMileage = itemsAfterCoupon - mileage;
-        long shippingFee = SHIPPING_FEE;
-        // Mileage left over once the items balance reaches 0 is deducted from the shipping fee.
-        if (itemsAfterMileage < 0) {
-            shippingFee = SHIPPING_FEE + itemsAfterMileage;
-            itemsAfterMileage = 0;
-        }
-        return new CartTotalResponse(itemsTotal, shippingFee, itemsAfterMileage + shippingFee);
+        long itemsBalance = deductWithFloor(itemsBalanceAfterCoupon, mileage);
+        long leftoverMileage = Math.max(mileage - itemsBalanceAfterCoupon, 0);
+
+        // Mileage left over once the items balance reaches 0 is deducted from the shipping fee;
+        // mileage beyond the shipping fee is not used.
+        long shippingFeeBalance = deductWithFloor(SHIPPING_FEE, leftoverMileage);
+
+        return new CartTotalResponse(itemsTotal, shippingFeeBalance, itemsBalance + shippingFeeBalance);
+    }
+
+    private long deductWithFloor(long amount, long deduction) {
+        return Math.max(amount - deduction, 0);
     }
 
     private long sumOfLines(Cart cart) {
