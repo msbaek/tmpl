@@ -9,7 +9,7 @@
 - [x] 2. 인수 테스트 셋업 (.feature + Runner, 미구현은 @pending — .feature가 시나리오의 실행되는 정본)
 - [x] 3. Walking Skeleton 구현
 - [x] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
-- [ ] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
+- [x] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
 - [ ] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
 - [ ] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
 - [ ] 8. 하드닝 게이트 (① CRAP·DRY 분석 → ② /system-wide-refactoring → ③ mutation 대표 파일 1개 — 제안만, 실행은 사용자 결정)
@@ -417,6 +417,7 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 테스트 트랜잭션 롤백을 사용하지 않은 이유: 테스트 트랜잭션 안에서는 JSON 직렬화까지 같은 트랜잭션에서 실행된다. 그러면 OSIV off·DTO 반환이 차단하는 LAZY 접근 오류가 테스트에서 보이지 않는다.
 - 시나리오가 남긴 `cart` 행은 삭제하지 않는다. 테스트와 `bootRun`이 같은 DB를 사용하는 것은 `member` 샘플에서 수용한 사항(M5)이다.
 - `CartTotalApiTest`의 `@Sql`은 id 1의 행만 삭제하고 다시 넣는다. 다른 행은 건드리지 않는다.
+- 5단계에서 추가한 계약 테스트(JPA, `CartRepositoryImplTest`)는 각 테스트의 실행 전후에 `cart` 전체를 삭제한다. Cucumber 시나리오와 `@Sql` 테스트는 자기 행을 실행 시점에 시드하므로 영향이 없다. 상세는 `### 5. JPA Repository` 절에 있다.
 
 JSON 필드명:
 
@@ -647,6 +648,130 @@ Blue의 결정:
 - 규칙과 테스트의 대응: 규칙 1·4·5·7·8·12~17은 예제 1~5, P1·P2, B1~B3의 시나리오가 검증한다. 규칙 9·10·11은 거부-1~5 시나리오와 `CartTotalApiTest`의 입력 변형 3건이 검증한다.
 - 테스트가 없는 규칙: 규칙 3(상품 유일)과 규칙 2·6의 라인 데이터 제약(수량 1 이상, 금액은 음수 불가)이다. Phase 2에는 위반을 만드는 경로가 없다(`## 미확정` 1). 규칙 16의 소멸과 미사용의 차이는 결과에서 관찰되지 않는다.
 - 사이클 중 목록에 추가된 항목은 없다.
+
+### 5. JPA Repository
+
+- repository는 세 타입이다. 포트는 `CartRepository`다. JPA 어댑터는 `CartRepositoryImpl`(`@Profile("!inMemory")`)이고 `CartRepositoryJpa`에 위임한다. in-memory 어댑터는 `InMemoryCartRepository`(`@Profile("inMemory")`)다.
+- 라인 매핑과 `@EntityGraph`는 RGB 항목 2에서 완성됐다. 이 단계에서 변경한 프로덕션 코드는 `InMemoryCartRepository.clear()` 추가뿐이다.
+- 계약 테스트 `CartRepositoryContractTest`를 `InMemoryCartRepositoryTest`(Spring 없음)와 `CartRepositoryImplTest`(docker MySQL) 양쪽에서 실행한다.
+- `CartRepositoryImplTest`의 annotation 구성은 `MemberRepositoryImplTest`와 같다(`@DataJpaTest`, `@AutoConfigureTestDatabase(replace = NONE)`, `@Import(CartRepositoryImpl.class)`, `local` profile).
+- 테스트 목록의 정본은 `CartRepositoryContractTest.java` 상단의 `///` 체크리스트다.
+
+계약 테스트 목록 (7건, 어댑터 2개에서 실행해 14건):
+
+1. 계약 테스트는 트랜잭션 밖에서 실행된다 (guard)
+2. 없는 id를 조회하면 빈 결과를 돌려준다
+3. 저장한 장바구니를 id로 다시 찾는다 (라인 없음)
+4. 저장소가 id를 부여한다 (새 장바구니 둘의 id가 다르다)
+5. 라인이 있는 장바구니를 저장하고 다시 찾으면 라인(상품 ID, 단가, 수량)이 같다
+6. 조회 결과는 저장소가 가진 객체가 아니라 스냅샷이다 (조회한 장바구니에 라인을 추가해도 저장된 장바구니는 변하지 않는다)
+7. 저장할 때 넘긴 객체를 저장 후에 변경해도 저장된 장바구니는 변하지 않는다 (스냅샷 조항의 저장 쪽)
+
+계약에 넣지 않은 것:
+
+- "같은 id로 다시 저장하면 덮어쓴다"(`member` 계약의 항목)는 넣지 않았다.
+    - 근거: 포트의 프로덕션 호출자는 `CartTotalController` 하나이고 `findById`만 호출한다. `save`는 테스트 시드만 호출하고 항상 새 장바구니(id 없음)를 저장한다. 저장된 장바구니를 변경하는 인수 조건이 Phase 2에 없다.
+    - 담기 기능을 구현하는 plan에서 Red 테스트와 함께 계약에 추가한다.
+    - 남는 공백: `InMemoryCartRepository.save`의 `id != null` 분기에는 테스트가 없다. id가 있는 장바구니를 저장할 때 두 어댑터의 동작이 같은지는 확인하지 않았다.
+- `save`의 인자 객체에 id가 설정되는지는 계약이 아니다. JPA 어댑터는 인자 객체에 id를 설정하고 in-memory 어댑터는 설정하지 않는다. 계약 테스트와 `seedCart`는 `save`의 반환값에서만 id를 읽는다.
+- 라인의 순서는 계약이 아니다. 매핑에 order column이 없고 순서에 의존하는 규칙이 없다. 라인은 순서와 무관하게 비교한다.
+
+Red와 Green:
+
+- Red: `InMemoryCartRepositoryTest`가 `repository.clear()`를 호출해 컴파일이 실패했다(`error: cannot find symbol ... method clear()`).
+- Green: `InMemoryCartRepository.clear()`를 `InMemoryMemberRepository`와 같은 형태로 추가했다. 14건이 모두 통과했다.
+- 계약 테스트는 `InMemoryCartRepository`의 결함을 드러내지 않았다. Walking Skeleton과 항목 2에서 작성한 복사 구현(저장·조회 양쪽, 라인 포함)이 계약을 이미 만족했다. 이 사실은 아래 실패 주입으로 확인했다.
+
+정리와 데이터 격리:
+
+- `cleanUp()`은 `@BeforeEach`와 `@AfterEach` 양쪽에서 호출한다. `member` 계약 테스트는 `@AfterEach`에서만 호출한다.
+    - 이유: id를 저장소가 생성하고 docker MySQL을 다른 테스트와 공유한다. 다른 테스트가 남긴 행 때문에 "없는 id"(999)가 존재할 수 있다.
+- JPA 쪽 `cleanUp()`은 `CartRepositoryJpa.deleteAll()`이다(`member` 형태). `cart` 전체를 삭제한다. Cucumber 시나리오와 `@Sql` 테스트가 남긴 행도 삭제된다. 그 테스트들은 자기 행을 실행 시점에 시드하므로 영향이 없다.
+- `deleteAll()`의 SQL(p6spy 로그): `select c1_0.id from cart c1_0` 1건, 모든 장바구니의 `delete from cart_line where cart_id=?`, 그 다음 모든 장바구니의 `delete from cart where id=?` 순서다. 라인을 먼저 삭제하므로 FK 순서가 유지된다. 첫 실행에서 누적된 530행을 삭제했다.
+- `local` profile의 `bootRun`도 같은 DB를 사용하므로 계약 테스트 실행은 개발 DB의 `cart` 데이터를 삭제한다. `member` 샘플에서 수용한 사항(M5)과 같다.
+
+트랜잭션 밖 실행과 DB 왕복:
+
+- 계약 테스트는 부모 클래스의 `@Transactional(propagation = NOT_SUPPORTED)`로 트랜잭션 밖에서 실행된다. guard 테스트가 `TestTransaction.isActive() == false`를 단언한다.
+- 항목 5의 SQL(p6spy 로그): `insert into cart values ( )` 1건, `insert into cart_line (...)` 2건, `select ... from cart c1_0 left join cart_line l1_0 on c1_0.id=l1_0.cart_id where c1_0.id=?` 1건이다. 조회는 1차 캐시가 아니라 DB에서 실행됐다.
+- 부모 클래스에 plain `@Transactional`을 선언하면 guard와 스냅샷 테스트 2건만 실패하고 라인 왕복 테스트는 통과한다(아래 표 I7). 1차 캐시가 왕복을 대신 응답한다. 그래서 왕복 테스트는 guard를 대신하지 못한다.
+
+실패 주입 (각 주입마다 전체 테스트 62건을 실행했다. 주입은 모두 원복했고 파일의 SHA-256이 주입 전과 같은 것을 확인했다):
+
+| 번호 | 주입 | 실패한 테스트 | 실패 메시지 |
+|---|---|---|---|
+| I1 | `InMemoryCartRepository.findById`가 복사본 대신 저장된 인스턴스를 반환 | in-memory: 항목 6 (1건) | `Expected size: 2 but was: 3` |
+| I2 | `InMemoryCartRepository.save`가 복사본 대신 인자 객체를 저장 | in-memory: 항목 7 (1건) | `Expected size: 2 but was: 3` |
+| I3 | `InMemoryCartRepository`의 복사에서 라인 복사를 제거 | in-memory: 항목 5·6·7 (3건) | 항목 5: `Expecting actual: [] to contain exactly in any order` |
+| I4 | `InMemoryCartRepository.save`가 고정 id(1)를 부여 | in-memory: 항목 4 (1건) | `Expecting actual: 1L not to be equal to: 1L` |
+| I5 | `InMemoryCartRepository.findById`가 없는 id에도 장바구니를 반환 | in-memory: 항목 2 (1건) | `Expecting an empty Optional but was containing value` |
+| I6 | `InMemoryCartRepository.save`가 저장하지 않음 | in-memory: 항목 3·5·6·7 (4건) | `NoSuchElementException: No value present` |
+| I7 | 계약 테스트 부모 클래스의 `NOT_SUPPORTED`를 plain `@Transactional`로 변경 | JPA: 항목 1·6·7 (3건) | 항목 1: `Expecting value to be false but was true` |
+| I8 | `CartRepositoryJpa.findById`의 `@EntityGraph` 제거 | JPA: 항목 3·5·6·7 (4건) | `LazyInitializationException: failed to lazily initialize a collection of role: pe.msbaek.tmpl.ordering.Cart.lines` |
+
+- 모든 주입에서 실패한 테스트는 표의 테스트뿐이다. Cucumber 시나리오와 `CartTotalApiTest`는 통과했다.
+- I1~I6에서 JPA 하위 클래스는 통과했다. I7·I8에서 in-memory 하위 클래스는 통과했다.
+
+`@EntityGraph` 확인 (Walking Skeleton이 남긴 공백):
+
+- 계약 테스트를 추가하기 전: `@EntityGraph`를 제거해도 48건이 모두 통과했다. Controller의 트랜잭션 안에서 라인이 지연 로딩되기 때문이다.
+- 계약 테스트를 추가한 뒤(I8): `CartRepositoryImplTest`의 4건이 `LazyInitializationException`으로 실패했다. 나머지 58건은 통과했다.
+- 포트의 계약은 "라인이 로딩된 장바구니를 돌려준다"이다. 이 계약은 이제 계약 테스트가 검증한다. 호출부가 트랜잭션 안인지와 무관하다.
+
+repository 관련 클래스:
+
+```mermaid
+classDiagram
+    class CartRepository {
+        <<interface>>
+        +save(Cart) Cart
+        +findById(Long) Optional~Cart~
+    }
+    class CartRepositoryImpl
+    class CartRepositoryJpa {
+        <<interface>>
+        +findById(Long) Optional~Cart~
+    }
+    class JpaRepository {
+        <<interface>>
+    }
+    class InMemoryCartRepository {
+        +clear()
+    }
+    class Cart {
+        -Long id
+        +addLine(productId, unitPrice, quantity)
+    }
+    class CartLine {
+        <<record>>
+        productId
+        unitPrice
+        quantity
+    }
+    class CartTotalController
+    class CartRepositoryContractTest {
+        <<abstract>>
+    }
+    class InMemoryCartRepositoryTest
+    class CartRepositoryImplTest
+
+    CartTotalController --> CartRepository : findById
+    CartRepository <|.. CartRepositoryImpl : profile !inMemory
+    CartRepository <|.. InMemoryCartRepository : profile inMemory
+    CartRepositoryImpl --> CartRepositoryJpa : 위임
+    JpaRepository <|-- CartRepositoryJpa : EntityGraph lines
+    CartRepository ..> Cart
+    Cart "1" *-- "0..*" CartLine : ElementCollection LAZY
+    CartRepositoryContractTest <|-- InMemoryCartRepositoryTest
+    CartRepositoryContractTest <|-- CartRepositoryImplTest
+    CartRepositoryContractTest ..> CartRepository : 계약 검증
+```
+
+남긴 검증 공백:
+
+- guard 테스트는 `InMemoryCartRepositoryTest`에서 실패할 수 없다(TestContext가 없다). `member` 샘플과 같다.
+- 스냅샷 계약은 라인의 개수로만 관찰한다. `Cart`에 필드가 추가되면 in-memory 어댑터의 복사가 그 필드를 누락해도 탐지되지 않는다.
+- `InMemoryCartRepository.clear()`와 `CartRepository.save`에는 프로덕션 호출처가 없다. `member` 샘플과 같다.
 
 ## 배움 로그
 
