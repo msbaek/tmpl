@@ -1,7 +1,7 @@
 package pe.msbaek.tmpl.stock;
 
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -27,8 +27,9 @@ public class OrderCreatedStockListener {
     public void onOrderCreated(OrderCreated event) {
         try {
             stockDeduction.deduct(event);
-        } catch (InsufficientStockException | OptimisticLockingFailureException e) {
+        } catch (InsufficientStockException | ConcurrencyFailureException e) {
             // Short stock and a conflict with a competing deduction are both a rejection: nothing was deducted.
+            // ConcurrencyFailureException covers an optimistic lock failure and a lost lock (a deadlock victim).
             eventPublisher.publishEvent(new StockDeductionRejected(event.orderId()));
             return;
         }

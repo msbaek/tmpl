@@ -599,6 +599,11 @@ Feature: 장바구니 주문 전환
 - [x] 27. [U] 라인 순서가 A(충분), B(부족)인 장바구니의 전환은 409로 거부된다 (예제 C5의 수치, 규칙 12) — Green 예상. 가정: 항목 11의 Green이 모든 라인을 확인한다. 새 구성 요소: 전환의 in-memory API 테스트(`inMemory` profile), `ProductBuilder` 또는 in-memory 재고 시드. 항목 11이 로드 순서 때문에 Green이었고 구현이 첫 라인만 확인하면 Red다. 항목 11 뒤에 실행한다.
 - [x] 28. [U] 라인 순서가 A(충분), B(부족)인 주문의 차감은 거절되고 상품 A의 재고는 10이다 (예제 C3의 수치, 규칙 16) — Green 예상. 가정: 항목 16의 Green이 전부 확인한 뒤 전부 차감한다. 새 구성 요소 없음(in-memory `ProductRepository`는 항목 5에서 추가됐다). 항목 16이 로드 순서 때문에 Green이었고 구현이 앞 라인의 차감을 남기면 Red다. 항목 16 뒤에 실행한다.
 
+적대적 리뷰에서 추가한 항목 (7단계, 2026-12-20)
+
+- [x] 29. [U] 차감이 잠금 실패(deadlock 등)로 실패하면 거절로 처리한다 (규칙 27) — Red 확인. `OrderCreatedStockListenerTest`(Spring 없음).
+- [x] 30. [U] 라인 순서와 무관하게 상품 ID 순서로 차감한다 (규칙 27의 deadlock 방지) — Red 확인. `StockDeductionTest`(Spring 없음).
+
 ### Gherkin과의 중복 점검
 
 - Gherkin 시나리오 12건(6a→6b, C1, 6b, C2, C4a, C4b, 7, C5, C3, C6, 거부-1, 거부-2)은 (b)에 `[G]`로만 나열했다. unit test로 다시 쓰지 않았다.

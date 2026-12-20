@@ -1,5 +1,7 @@
 package pe.msbaek.tmpl.stock;
 
+import java.util.Comparator;
+import java.util.List;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +31,16 @@ public class StockDeduction {
                 throw new InsufficientStockException(product.getId(), product.getStock(), line.quantity());
             }
         }
-        for (OrderCreated.Line line : event.lines()) {
+        // Deducted in product id order: every order locks the product rows in the same order,
+        // so two orders with the same products in different line orders do not deadlock.
+        for (OrderCreated.Line line : inProductIdOrder(event.lines())) {
             Product product = productRepository.findById(line.productId()).orElseThrow();
             product.deduct(line.quantity());
             productRepository.save(product);
         }
+    }
+
+    private List<OrderCreated.Line> inProductIdOrder(List<OrderCreated.Line> lines) {
+        return lines.stream().sorted(Comparator.comparingLong(OrderCreated.Line::productId)).toList();
     }
 }
