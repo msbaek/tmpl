@@ -80,7 +80,6 @@ Feature: 장바구니 주문 전환
       And 장바구니는 ACTIVE 상태다
       And 상품 A의 재고는 3개다
 
-    @pending
     Scenario: 예제 C5. 전환 시점에 한 라인이라도 재고가 부족하면 어떤 라인도 주문하지 않는다
       Given 상품 A를 2개, 상품 B를 5개 담은 장바구니가 ACTIVE 상태로 저장되어 있다
       And 상품 A의 재고 10개가 저장되어 있다
