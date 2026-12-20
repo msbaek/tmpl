@@ -22,12 +22,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class CartTotalSteps {
 
     private static final String OMITTED = "없음";
+    private static final String CHECK_OUT_FEATURE = "check-out-cart.feature";
     /// Relative to the Gradle project directory, the working directory of the test task.
     private static final String APPROVED_FILES_DIRECTORY = "src/test/java/pe/msbaek/tmpl/ordering";
 
     private final CartTotalApi api;
 
     private String approvalKey;
+    private String approvedFilePrefix = "CartTotalSteps.bodyIsProblemDetail.";
     private String cartId;
     private String generatedCartId;
     private CartTotalApi.ApiResponse response;
@@ -44,6 +46,35 @@ public class CartTotalSteps {
         int dot = name.indexOf(". ");
         String key = dot > 0 ? name.substring(0, dot) : name;
         this.approvalKey = key.replaceAll("[^\\p{L}\\p{N}]+", "_");
+        // Ids such as 거부-1 exist in more than one feature, so the approved file name carries the feature.
+        this.approvedFilePrefix = scenario.getUri().toString().endsWith(CHECK_OUT_FEATURE)
+                ? "CheckOutSteps.bodyIsProblemDetail."
+                : "CartTotalSteps.bodyIsProblemDetail.";
+    }
+
+    /// Scenario-scoped state shared with CheckOutSteps (a glue class is one instance per scenario).
+    /// Scenario C6 seeds a cart in CheckOutSteps and calculates its total here, and the shared
+    /// Then steps (status, ProblemDetail, totals) read the response of whichever When ran.
+    String scenarioKey() {
+        return approvalKey;
+    }
+
+    String cartId() {
+        return cartId;
+    }
+
+    /// Records the cart the next When acts on. `generated` is true for an id the database assigned.
+    void useCart(String cartId, boolean generated) {
+        this.cartId = cartId;
+        this.generatedCartId = generated ? cartId : null;
+    }
+
+    CartTotalApi.ApiResponse response() {
+        return response;
+    }
+
+    void useResponse(CartTotalApi.ApiResponse response) {
+        this.response = response;
     }
 
     @Given("^라인이 (.+)인 장바구니가 저장되어 있다$")
@@ -117,13 +148,13 @@ public class CartTotalSteps {
         return generatedCartId == null ? body : body.replace("/carts/" + generatedCartId + "/", "/carts/{cartId}/");
     }
 
-    /// Names the approved file explicitly: CartTotalSteps.bodyIsProblemDetail.<scenario id>.approved.txt next to this class.
+    /// Names the approved file explicitly: <CartTotalSteps|CheckOutSteps>.bodyIsProblemDetail.<scenario id>.approved.txt next to this class.
     /// ApprovalTests' default namer walks the stack for a method annotated with @Test and fails inside a
     /// Cucumber step ("Could not find Junit/TestNg TestCase"); forFile().withAdditionalInformation() and
     /// withBaseName() both start from that default namer, so the namer is supplied directly instead.
     private ApprovalNamer approvalNamer() {
         return new NamerWrapper(
-                () -> "CartTotalSteps.bodyIsProblemDetail." + approvalKey,
+                () -> approvedFilePrefix + approvalKey,
                 () -> APPROVED_FILES_DIRECTORY);
     }
 

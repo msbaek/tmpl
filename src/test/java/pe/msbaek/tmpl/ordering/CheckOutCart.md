@@ -5,7 +5,7 @@
 
 ## 전체적인 절차
 - [x] 1. 앵커 작성 (규칙 + 예제 검산표 + 미확정)
-- [ ] 2. 인수 테스트 셋업 (.feature + Runner, 미구현은 @pending — .feature가 시나리오의 실행되는 정본)
+- [x] 2. 인수 테스트 셋업 (.feature + Runner, 미구현은 @pending — .feature가 시나리오의 실행되는 정본)
 - [x] 3. Walking Skeleton 구현 — 수행하지 않음(프로젝트에서 이미 수행. `CalculateCartTotal.md`의 3번)
 - [ ] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
 - [ ] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
@@ -324,6 +324,8 @@
     - 규칙 19: 단계 4의 확인과 확장 6a의 차감 거절이 다룬다. 동시 차감에서는 규칙 27이 보장한다.
 
 ## 2. Gherkin Scenario 작성
+
+실행되는 정본은 `src/test/resources/pe/msbaek/tmpl/ordering/check-out-cart.feature`다. 이 절의 Gherkin은 승인본의 사본이다.
 
 (이 표의 수치는 §1 검산 전개(`## 예제 (검산표)`)의 복사본이다. 값이 다르면 검산 전개가 맞고 이 표가 틀린 것이다. `/cucumber-acceptance` 적용 시 실행되는 파일은 `.feature`다.)
 
