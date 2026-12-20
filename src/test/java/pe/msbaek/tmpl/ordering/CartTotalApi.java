@@ -8,6 +8,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static pe.msbaek.tmpl.ordering.CartBuilder.aCart;
 
@@ -89,10 +90,20 @@ public class CartTotalApi {
 
     /// Reads the three result values from a successful response. The JSON field names live here and nowhere else.
     public TotalInResponse totalOf(ApiResponse response) throws Exception {
+        assertThat(response.status()).as("status of a successful total response").isEqualTo(200);
         JsonNode json = JSON.readTree(response.body());
         return new TotalInResponse(
-                json.get("itemsTotal").asLong(),
-                json.get("shippingFee").asLong(),
-                json.get("paymentAmount").asLong());
+                amount(json, "itemsTotal"),
+                amount(json, "shippingFee"),
+                amount(json, "paymentAmount"));
+    }
+
+    /// asLong() alone reads null, "0" and false as 0, so a response that lost a field would still
+    /// satisfy a scenario expecting 0. The field must be a JSON integer.
+    private static long amount(JsonNode json, String field) {
+        JsonNode value = json.get(field);
+        assertThat(value).as("field %s", field).isNotNull();
+        assertThat(value.isIntegralNumber()).as("field %s is a JSON integer: %s", field, value).isTrue();
+        return value.asLong();
     }
 }
