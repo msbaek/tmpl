@@ -5,7 +5,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import pe.msbaek.tmpl.stock.ProductRepository;
@@ -42,8 +45,18 @@ class CheckOutApiTest {
     @Autowired
     JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    OrderRepository orderRepository;
+
+    @Autowired
+    ApplicationEventPublisher eventPublisher;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
+
     private CheckOutApi checkOutApi() {
-        return new CheckOutApi(mockMvc, cartRepository, productRepository, jdbcTemplate);
+        return new CheckOutApi(mockMvc, cartRepository, productRepository, jdbcTemplate,
+                orderRepository, eventPublisher, new TransactionTemplate(transactionManager));
     }
 
     @Test

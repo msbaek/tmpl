@@ -573,7 +573,7 @@ Feature: 장바구니 주문 전환
 주문과 이벤트로 실행되는 차감 (Driver가 이벤트를 발행)
 
 - [x] 12. [U] 주문의 라인은 전환 시점 장바구니 라인의 (상품, 단가, 수량)과 같다 (규칙 5. 상품 A 수량 2, 단가 8,000) — Red 예상. 가정: `Order`는 항목 3의 최소 엔티티(식별자와 장바구니 ID)이고 라인이 없다. 새 구성 요소: `Order`의 라인과 그 매핑(`@ElementCollection`, 테이블 `order_line`), 장바구니 라인에서 사본을 만드는 생성. 테스트는 Spring 없이 실행한다. `Order`는 항목 3부터 엔티티이므로 매핑 없는 라인 필드는 `local` profile의 context 기동을 실패시킨다. 그래서 매핑을 이 항목에 둔다.
-- [ ] 13. [G] C2 — 차감 시점에 재고가 부족하면 차감을 거절하고 주문을 `CANCELLED`로 한다 — Red 예상. 가정: `OrderRepository`와 차감 listener가 없다. 새 구성 요소: `Order`의 저장과 조회(`OrderRepository` 포트와 JPA 어댑터와 Spring Data 인터페이스, in-memory 어댑터, 상태의 컬럼), 상태 `CREATED`·`CANCELLED`, 주문 생성 이벤트와 `AFTER_COMMIT` 차감 listener(차감과 주문 상태 변경은 각각 `REQUIRES_NEW` 트랜잭션이다. 커밋 직후에 `REQUIRED`로 호출하면 변경이 커밋되지 않는다. 거절 경로: 항목 9의 `Product` 차감 거절을 호출하고 주문을 `CANCELLED`로 한다. 재고 변경 없음), Driver의 주문 시드와 이벤트 발행. 이 항목이 Outline 2의 첫 블록을 해제한다.
+- [x] 13. [G] C2 — 차감 시점에 재고가 부족하면 차감을 거절하고 주문을 `CANCELLED`로 한다 — Red 예상. 가정: `OrderRepository`와 차감 listener가 없다. 새 구성 요소: `Order`의 저장과 조회(`OrderRepository` 포트와 JPA 어댑터와 Spring Data 인터페이스, in-memory 어댑터, 상태의 컬럼), 상태 `CREATED`·`CANCELLED`, 주문 생성 이벤트와 `AFTER_COMMIT` 차감 listener(차감과 주문 상태 변경은 각각 `REQUIRES_NEW` 트랜잭션이다. 커밋 직후에 `REQUIRED`로 호출하면 변경이 커밋되지 않는다. 거절 경로: 항목 9의 `Product` 차감 거절을 호출하고 주문을 `CANCELLED`로 한다. 재고 변경 없음), Driver의 주문 시드와 이벤트 발행. 이 항목이 Outline 2의 첫 블록을 해제한다.
 - [ ] 14. [G] 6b — 생성된 주문의 차감을 처리하면 재고가 차감되고 주문이 `CONFIRMED`가 된다 — Red 예상. 가정: 항목 13의 listener는 거절 경로만 가진다. 새 구성 요소: 차감 성공 경로(`Product` 차감 저장), `Order`의 `CONFIRMED` 전이. 이 항목이 Outline 2를 합친다.
 - [ ] 15. [U] 라인이 둘인 주문의 차감은 두 상품을 모두 라인 수량만큼 차감하고 주문을 `CONFIRMED`로 한다 (A 수량 2 재고 10 → 8은 예제 6b, B 수량 3 재고 3 → 0은 예제 C1의 수치다) — Red 예상. 가정: 항목 14의 Green이 첫 라인만 차감한다. 새 구성 요소 없음(라인 순회).
 - [ ] 16. [G] C3 — 차감 시점에 한 상품이라도 재고가 부족하면 어떤 상품도 차감하지 않는다 — Red 예상. 가정: 항목 15의 Green이 라인마다 재고를 확인하고 변경하고 저장하며 로드 순서가 A, B다. 앞 라인이 먼저 차감되어 상품 A의 재고가 10에서 변한다. 순서가 B, A이면 Green 예상이다. 거절이 예외로 전달되어 차감 트랜잭션 전체가 롤백되는 구현이어도 Green 예상이다. 새 구성 요소 없음(전부 확인한 뒤 전부 차감).
@@ -741,6 +741,18 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 전체 테스트(`local` profile 포함)가 통과해 context 기동을 확인했다. `order_line` 테이블이 생성됐다.
 - Blue: 정리할 대상이 없다.
 - 메인 세션이 직접 수행했다.
+
+### 4.13 예제 C2 — 이벤트로 실행되는 차감 거절 (항목 13)
+
+- Red: Outline 2의 C2 블록에서 `@pending`을 해제하고 Driver의 주문 시드, 이벤트 발행, 주문 상태 읽기를 채웠다. Driver는 차감 메서드를 호출하지 않고 `order.created()`가 만든 `OrderCreated`를 `TransactionTemplate` 트랜잭션 안에서 발행한다. `OrderRepository`가 없어 컴파일이 실패했다.
+- Green(ordering): `OrderRepository` 포트 + `OrderRepositoryImpl` + `OrderRepositoryJpa` + `InMemoryOrderRepository`, `OrderStatus`(`CREATED`, `CANCELLED`), `Order`의 상태 필드와 `created()`·`cancel()`, 계약 타입 `OrderCreated(orderId, lines(productId, quantity))`.
+- Green(stock): `OrderCreatedStockListener`가 `AFTER_COMMIT`에서 `REQUIRES_NEW` 트랜잭션으로 라인마다 `Product.deduct`를 호출한다. `InsufficientStockException`이면 계약 타입 `StockDeductionRejected(orderId)`를 발행한다. 이 항목은 거절 경로만 구현했다.
+- 결과 전달: stock은 `Order`를 변경하지 않는다. ordering의 `OrderStockResultListener`가 stock 트랜잭션의 커밋 뒤 `REQUIRES_NEW` 트랜잭션에서 주문을 `CANCELLED`로 한다(규칙 24).
+- BC 사이의 계약 타입은 세 개다: `stock.StockAvailability`(재고 조회), `ordering.OrderCreated`(차감 요청), `stock.StockDeductionRejected`(차감 결과). stock이 import하는 ordering 타입은 `OrderCreated`뿐이고 ordering이 import하는 stock 타입은 `StockAvailability`와 `StockDeductionRejected`뿐이다.
+- 확인: `orders.status` 컬럼이 `varchar(255)`로 생성됐다(항목 6의 VARCHAR 매핑이 새 컬럼에서 동작한다).
+- 지시와 다른 점: Green 에이전트가 `CheckOutApiTest`의 Driver 생성 호출부를 고쳤다. Red가 Driver 생성자를 바꾸면서 이 호출부를 고치지 않아 테스트가 컴파일되지 않았다. 단언 변경은 없다.
+- 미확인: `inMemory` profile에는 transaction manager가 없어 `@TransactionalEventListener`가 실행되지 않는 것으로 보인다. context 기동과 기존 테스트 통과만 확인했다. 항목 27·28과 5단계에서 다룬다.
+- Blue: 정리할 대상이 없다. 메인 세션이 diff로 판단했다.
 
 ## 배움 로그
 

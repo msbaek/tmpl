@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import pe.msbaek.tmpl.stock.Product;
 import pe.msbaek.tmpl.stock.ProductRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -43,9 +45,18 @@ public class CheckOutApi {
     private final CartRepository cartRepository;
     private final ProductRepository productRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final OrderRepository orderRepository;
+    private final ApplicationEventPublisher eventPublisher;
+    private final TransactionTemplate transactionTemplate;
+    /// Orders seeded by this driver, keyed by cart id (the scenario never reads them back through the port).
+    private final Map<Long, Order> seededOrders = new java.util.HashMap<>();
 
     public CheckOutApi(MockMvc mockMvc, CartRepository cartRepository, ProductRepository productRepository,
-                       JdbcTemplate jdbcTemplate) {
+                       JdbcTemplate jdbcTemplate, OrderRepository orderRepository,
+                       ApplicationEventPublisher eventPublisher, TransactionTemplate transactionTemplate) {
+        this.orderRepository = orderRepository;
+        this.eventPublisher = eventPublisher;
+        this.transactionTemplate = transactionTemplate;
         this.mockMvc = mockMvc;
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
@@ -98,15 +109,15 @@ public class CheckOutApi {
 
     /// Saves an order copied from the lines of the cart, with the given status.
     public void seedOrderFromCart(long cartId, String status) {
-        throw new UnsupportedOperationException(
-                "RGB item 12/13: Order with lines, OrderRepository, seed an order from the cart lines");
+        Cart cart = cartRepository.findById(cartId).orElseThrow();
+        seededOrders.put(cartId, orderRepository.save(Order.from(cart)));
     }
 
     /// Publishes the order-created event inside a transaction. After the commit the production
     /// deduction listener runs. The driver never calls the deduction method directly.
     public void processStockDeduction(long cartId) {
-        throw new UnsupportedOperationException(
-                "RGB item 13: order-created event published in a TransactionTemplate, AFTER_COMMIT listener runs");
+        OrderCreated event = seededOrders.get(cartId).created();
+        transactionTemplate.executeWithoutResult(tx -> eventPublisher.publishEvent(event));
     }
 
     /// Requests the check-out of a cart. The id is a raw path segment so that "abc" can be sent.
@@ -132,8 +143,7 @@ public class CheckOutApi {
 
     /// Reads the status of the (single) order of a cart from the repository port.
     public String orderStatusOf(long cartId) {
-        throw new UnsupportedOperationException(
-                "RGB item 13: OrderRepository, read the order status of the cart");
+        return jdbcTemplate.queryForObject("select status from orders where cart_id = ?", String.class, cartId);
     }
 
     /// Reads the status of a cart from the repository port.
