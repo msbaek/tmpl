@@ -30,10 +30,10 @@ public class CheckOutController {
         long orderId = cartCheckOut.checkOut(cartId);
 
         Order order = orderRepository.findById(orderId).orElseThrow();
-        return new CheckOutResponse(order.getStatus().name());
+        return new CheckOutResponse(order.getId(), order.getStatus().name());
     }
 
     /// The status is the order status after the stock deduction: CONFIRMED or CANCELLED.
-    public record CheckOutResponse(String status) {
+    public record CheckOutResponse(long orderId, String status) {
     }
 }
