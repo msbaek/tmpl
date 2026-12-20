@@ -12,6 +12,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import pe.msbaek.tmpl.stock.ProductRepository;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// - [x] 라인이 둘인 주문의 차감은 두 상품을 모두 라인 수량만큼 차감하고 주문을 CONFIRMED로 한다
 /// - [x] 전환 직후의 중간 상태는 주문 CREATED, 장바구니 ORDER_CREATED, 재고 10이다 (예제 6a)
 /// - [x] 전환 성공 응답은 201이고 본문은 주문 식별자와 주문 상태를 가진다 (raw body 승인)
+/// - [x] 주문 커밋 뒤 차감 전에 재고가 줄면 응답은 201이고 주문 상태는 CANCELLED다 (예제 C2의 수치)
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
@@ -47,6 +50,7 @@ class CheckOutApiTest {
     private static final long TWO_LINES_PRODUCT_B = 320_012L;
     private static final long RESPONSE_BODY_PRODUCT = 320_031L;
     private static final long INTERMEDIATE_PRODUCT_A = 320_021L;
+    private static final long REJECTED_AFTER_COMMIT_PRODUCT = 320_041L;
 
 
     @Test
@@ -67,52 +71,46 @@ class CheckOutApiTest {
 
     /// Test-only listener, registered only for this class (a nested @TestConfiguration is not component-scanned,
     /// so other tests and the Cucumber scenarios never see it; the cost is one more Spring context).
-    /// It runs before the production deduction listener and only records what a separate transaction reads.
+    /// It runs an action once between the commit of the check-out transaction and the stock deduction.
     @TestConfiguration
-    static class IntermediateStateObserverConfig {
+    static class AfterCheckOutCommitHookConfig {
         @Bean
-        IntermediateStateObserver intermediateStateObserver() {
-            return new IntermediateStateObserver();
+        AfterCheckOutCommitHook afterCheckOutCommitHook() {
+            return new AfterCheckOutCommitHook();
         }
     }
 
-    static class IntermediateStateObserver {
+    static class AfterCheckOutCommitHook {
 
-        record Observation(String orderStatus, String cartStatus, int stock) {
+        private volatile Runnable action;
+
+        /// Arms the hook for the next OrderCreated event only.
+        void runOnce(Runnable action) {
+            this.action = action;
         }
 
-        private volatile CheckOutApi api;
-        private volatile long cartId;
-        private volatile long productId;
-        private volatile Observation observation;
-
-        void arm(CheckOutApi api, long cartId, long productId) {
-            this.api = api;
-            this.cartId = cartId;
-            this.productId = productId;
-            this.observation = null;
-        }
-
-        Observation observation() {
-            return observation;
-        }
-
-        // Highest precedence: runs before the production listener, whose order is the lowest by default.
-        @Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
+        // Highest precedence: runs before the production deduction listener, whose order is the lowest by default.
+        // REQUIRES_NEW: right after the commit the finished transaction's resources are still bound.
+        @Order(Ordered.HIGHEST_PRECEDENCE)
         @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
         @Transactional(propagation = Propagation.REQUIRES_NEW)
         public void onOrderCreated(OrderCreated event) {
-            CheckOutApi armed = api;
+            Runnable armed = action;
             if (armed == null) {
                 return;
             }
-            // Record only: an exception in an AFTER_COMMIT listener is just logged, so the test asserts.
-            observation = new Observation(armed.orderStatusOf(cartId), armed.cartStatusOf(cartId), armed.stockOf(productId));
+            action = null;
+            // The action only reads or writes: an exception in an AFTER_COMMIT listener is just logged,
+            // so assertions belong to the test method.
+            armed.run();
         }
     }
 
+    record IntermediateState(String orderStatus, String cartStatus, int stock) {
+    }
+
     @Autowired
-    IntermediateStateObserver observer;
+    AfterCheckOutCommitHook afterCheckOutCommit;
 
     @Autowired
     MockMvc mockMvc;
@@ -182,14 +180,32 @@ class CheckOutApiTest {
         CheckOutApi api = checkOutApi();
         long cartId = api.seedCart(List.of(new CheckOutApi.SeedLine(INTERMEDIATE_PRODUCT_A, 2)), "ACTIVE");
         api.seedStock(INTERMEDIATE_PRODUCT_A, 10);
-        observer.arm(api, cartId, INTERMEDIATE_PRODUCT_A);
+        AtomicReference<IntermediateState> observed = new AtomicReference<>();
+        afterCheckOutCommit.runOnce(() -> observed.set(new IntermediateState(
+                api.orderStatusOf(cartId), api.cartStatusOf(cartId), api.stockOf(INTERMEDIATE_PRODUCT_A))));
 
         api.checkOut(String.valueOf(cartId));
 
-        var observation = observer.observation();
+        IntermediateState observation = observed.get();
         assertThat(observation).as("observation (listener must run after the conversion commit)").isNotNull();
         assertThat(observation.orderStatus()).isEqualTo("CREATED");
         assertThat(observation.cartStatus()).isEqualTo("ORDER_CREATED");
         assertThat(observation.stock()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("주문 커밋 뒤 차감 전에 재고가 1로 줄면 응답은 201이고 본문의 주문 상태는 CANCELLED다")
+    void respondsCancelledWhenDeductionIsRejected() throws Exception {
+        // Example C2 through HTTP: quantity 2, stock 1 at deduction time. The check-out starts with stock 10 (example 6a).
+        CheckOutApi api = checkOutApi();
+        long cartId = api.seedCart(List.of(new CheckOutApi.SeedLine(REJECTED_AFTER_COMMIT_PRODUCT, 2)), "ACTIVE");
+        api.seedStock(REJECTED_AFTER_COMMIT_PRODUCT, 10);
+        afterCheckOutCommit.runOnce(() -> api.seedStock(REJECTED_AFTER_COMMIT_PRODUCT, 1));
+
+        CartTotalApi.ApiResponse response = api.checkOut(String.valueOf(cartId));
+
+        assertThat(api.orderStatusIn(response)).isEqualTo("CANCELLED");
+        assertThat(api.cartStatusOf(cartId)).isEqualTo("ORDER_CREATED");
+        assertThat(api.stockOf(REJECTED_AFTER_COMMIT_PRODUCT)).isEqualTo(1);
     }
 }
