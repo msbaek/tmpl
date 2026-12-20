@@ -7,7 +7,8 @@ Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 
 - Spring Boot 3.5.16 · Java 25 · Gradle
 - Gradle toolchain은 로컬에 설치된 JDK 25를 사용한다. toolchain 자동 다운로드 저장소는 설정하지 않았다.
-- 예제 도메인: `GET /members/{id}` 하나만 다루는 Walking Skeleton — 규약을 보여주는 데 필요한 최소 크기
+- 예제 도메인 1: `GET /members/{id}` 하나만 다루는 Walking Skeleton — 규약을 보여주는 데 필요한 최소 크기
+- 예제 도메인 2: 장바구니 합계 계산 `GET /carts/{cartId}/total` — 도메인 규칙이 있는 기능을 8단계 절차 전체로 구현한 샘플
 
 ## 실행
 
@@ -26,6 +27,14 @@ docker compose는 `local` profile에서만 기동한다.
 `MemberInMemoryApiTest`는 `inMemory` profile의 `@SpringBootTest`다.
 `inMemory` profile 테스트는 docker 없이 실행된다.
 `application-inMemory.yaml`이 DB 관련 auto-configuration을 제외한다.
+
+Cucumber 인수 테스트(`RunCartCucumberTest`)는 docker MySQL이 필요하다.
+docker 없이 실행할 때는 `-PwithoutSuites`로 Cucumber suite를 제외한다.
+
+```bash
+./gradlew test --tests '*InMemory*' -PwithoutSuites   # docker 없이 실행
+APPROVAL_TESTS_USE_REPORTER=QuietReporter ./gradlew test   # agent·CI: 승인 실패 때 diff 도구를 실행하지 않는다
+```
 
 ## 사용 방식
 
@@ -49,9 +58,24 @@ docker compose는 `local` profile에서만 기동한다.
 | 테스트 목록은 코드와 같은 파일에 — `///` 체크리스트 | `MemberRepositoryContractTest` 상단 |
 | 실행 SQL 관찰 — p6spy + 정렬 포매터. SQL 로깅은 `local` profile에서만 켜진다 | `spy.properties`, `PrettySqlFormatter`, `application-local.yaml` |
 
+장바구니 샘플(`ordering` 패키지)이 추가로 보여주는 규약:
+
+| 규약 | 코드·문서 |
+|---|---|
+| 요구사항 원천 문서와 경계 식별 기록 | `docs/cart-plan-input.md`, `docs/cart-boundaries.md` |
+| 앵커 문서 — 규칙, 예제 검산표, Gherkin, 테스트 목록, 단계별 진행 기록 | `src/test/java/pe/msbaek/tmpl/ordering/CalculateCartTotal.md` |
+| 인수 테스트 — `.feature` + Steps → Protocol Driver, Step 안의 raw body 승인 | `calculate-cart-total.feature`, `CartTotalSteps`, `CartTotalApi` |
+| RGB 사이클 — 테스트 1개당 커밋 1개(Degenerate → General) | `git log`의 `feat(ordering)`·`test(ordering)` 커밋 |
+| 도메인 계산은 도메인 객체에, Spring 없는 단위 테스트 | `Cart.total`, `CartTotal`, `CartTest` |
+| 내부 컬렉션의 LAZY 매핑과 `@EntityGraph`, 계약 테스트가 그 설정을 검증 | `Cart`, `CartRepositoryJpa`, `CartRepositoryContractTest` |
+| 적대적 리뷰와 그 결과의 처리 | `CalculateCartTotal.md`의 "7. 적대적 리뷰" |
+
 파일·커밋 단위 기법 목록은 [`docs/technique-catalog.md`](docs/technique-catalog.md)에 있다.
+기법 목록의 장바구니 항목은 해당 커밋이 `origin/main`에 반영된 뒤 추가한다.
 
 ## 정본 문서
+
+`src/test/java/pe/msbaek/tmpl/ordering/CalculateCartTotal.md` — 8단계 절차 전체(1~8)를 수행한 샘플.
 
 `src/test/java/pe/msbaek/tmpl/member/Member.md` — 플러그인의 `/tdd web-app` 템플릿 문서 **샘플**.
 플러그인 현행 템플릿의 8단계 절차(앵커 → 인수 셋업 → Walking Skeleton → RGB → JPA → DSL →
