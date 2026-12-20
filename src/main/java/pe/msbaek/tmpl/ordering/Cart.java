@@ -13,9 +13,12 @@ import lombok.Getter;
 
 /// Aggregate root of the ordering context. The store assigns the id.
 /// Lines are owned by the cart and mapped as a LAZY collection loaded with @EntityGraph.
+/// The cart calculates its own total; the calculation has no side effects.
 @Entity
 @Getter
 public class Cart {
+
+    private static final long SHIPPING_FEE = 3000;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -31,6 +34,41 @@ public class Cart {
 
     public void addLine(long productId, long unitPrice, int quantity) {
         lines.add(new CartLine(productId, unitPrice, quantity));
+    }
+
+    /// Calculates the total for the given coupon and mileage amounts (0 when the request omits them).
+    /// An empty cart costs nothing, shipping included.
+    public CartTotal total(long coupon, long mileage) {
+        if (lines.isEmpty()) {
+            return new CartTotal(0, 0, 0);
+        }
+
+        long itemsTotal = sumOfLines();
+
+        // A coupon larger than the items total leaves 0 for items; the excess expires.
+        long itemsBalanceAfterCoupon = deductWithFloor(itemsTotal, coupon);
+
+        // Mileage is deducted from the items balance after the coupon, whether or not a coupon exists.
+        long itemsBalance = deductWithFloor(itemsBalanceAfterCoupon, mileage);
+        long leftoverMileage = Math.max(mileage - itemsBalanceAfterCoupon, 0);
+
+        // Mileage left over once the items balance reaches 0 is deducted from the shipping fee;
+        // mileage beyond the shipping fee is not used.
+        long shippingFeeBalance = deductWithFloor(SHIPPING_FEE, leftoverMileage);
+
+        return new CartTotal(itemsTotal, shippingFeeBalance, itemsBalance + shippingFeeBalance);
+    }
+
+    private long deductWithFloor(long amount, long deduction) {
+        return Math.max(amount - deduction, 0);
+    }
+
+    private long sumOfLines() {
+        long sum = 0;
+        for (CartLine line : lines) {
+            sum += line.unitPrice() * line.quantity();
+        }
+        return sum;
     }
 
     /// For the in-memory adapter, which assigns ids itself and hands out copies.
