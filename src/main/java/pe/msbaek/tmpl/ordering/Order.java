@@ -2,12 +2,11 @@ package pe.msbaek.tmpl.ordering;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
@@ -15,8 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import org.hibernate.annotations.ColumnDefault;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 /// Aggregate root of the ordering context. It refers to the cart by id and holds copies of the
 /// cart lines at check-out. It records no amount.
@@ -32,9 +29,9 @@ public class Order {
     @Column(name = "cart_id")
     private Long cartId;
 
-    /// Same mapping as Cart.status: VARCHAR with a column default for rows that existed before the column.
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
+    /// Converted to a plain string column (see OrderStatusConverter).
+    /// The column default lets rows that existed before the column was added (ddl-auto: update) load as CREATED.
+    @Convert(converter = OrderStatusConverter.class)
     @Column(nullable = false)
     @ColumnDefault("'CREATED'")
     private OrderStatus status = OrderStatus.CREATED;

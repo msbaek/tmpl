@@ -2,10 +2,9 @@ package pe.msbaek.tmpl.ordering;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -15,8 +14,6 @@ import java.util.List;
 import lombok.Getter;
 import pe.msbaek.tmpl.stock.StockAvailability;
 import org.hibernate.annotations.ColumnDefault;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 /// Aggregate root of the ordering context. The store assigns the id.
 /// Lines are owned by the cart and mapped as a LAZY collection loaded with @EntityGraph.
@@ -31,11 +28,9 @@ public class Cart {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /// Converted to a plain string column (see CartStatusConverter).
     /// The column default lets rows that existed before the column was added (ddl-auto: update) load as ACTIVE.
-    /// Mapped as VARCHAR, not as a MySQL enum column: ddl-auto: update does not add a new enum value
-    /// to an existing enum column, so adding a status would fail on a database created earlier.
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Convert(converter = CartStatusConverter.class)
     @Column(nullable = false)
     @ColumnDefault("'ACTIVE'")
     private CartStatus status = CartStatus.ACTIVE;

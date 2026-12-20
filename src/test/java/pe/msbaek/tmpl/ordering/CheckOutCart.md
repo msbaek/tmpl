@@ -759,3 +759,5 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 2026-12-20, 항목 3: `sql/carts.sql`과 `cart-with-line.sql`을 갱신하지 않았다. 테스트 목록은 상태 컬럼 추가와 같은 커밋에서 갱신한다고 적었지만, 컬럼 기본값(`ACTIVE`) 때문에 상태 컬럼이 없는 insert가 그대로 동작한다. 규칙 변경 없음.
 - 2026-12-20, 항목 5: 재고 확인이 모든 라인을 순회하는 루프로 구현됐다(첫 라인만 다루는 코드보다 단순하다). 테스트 목록은 항목 11(C5)을 Red 예상으로 적었지만 Green 예상이 된다. 규칙 변경 없음.
 - 2026-12-20, 항목 6: `@Enumerated(STRING)`은 MySQL에서 native enum 컬럼이 된다. `ddl-auto: update`는 enum 값 추가를 반영하지 않는다. 상태 필드는 `@JdbcTypeCode(SqlTypes.VARCHAR)`로 매핑한다. 규칙 변경 없음.
+- 2026-12-20, 항목 14 진행 중: 항목 6의 수정(`@JdbcTypeCode(SqlTypes.VARCHAR)`)은 문제를 해결하지 못했다. Hibernate는 VARCHAR로 매핑한 enum에도 허용 값 목록을 CHECK 제약으로 만든다(`orders_chk_1`). `ddl-auto: update`는 이 목록을 갱신하지 않아 `CONFIRMED`를 추가하자 `Check constraint 'orders_chk_1' is violated`가 발생했다. 이 예외는 커밋 후 listener 안에서 발생해 로그로만 남았고, 시나리오는 주문 상태 단언(`expected: "CONFIRMED" but was: "CREATED"`)으로 실패했다.
+- 결정(사용자, 2026-12-20): enum 필드는 `AttributeConverter`로 문자열 컬럼에 저장한다(`CartStatusConverter`, `OrderStatusConverter`). Hibernate가 생성하는 DDL을 파일로 출력해 `cart.status`와 `orders.status`가 `varchar(255)`이고 CHECK·enum 정의가 없음을 확인했다. 로컬 docker DB에는 `orders_chk_1` 삭제와 `cart.status`의 타입 변경을 1회 실행했다(사용자 승인). 규칙 변경 없음.
