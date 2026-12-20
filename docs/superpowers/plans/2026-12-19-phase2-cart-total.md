@@ -195,20 +195,20 @@ Expected: critic 결과에 critical·major가 0건이다. 수용한 minor는 `<a
 - Consumes: Task 4의 승인된 Gherkin 초안 전문, `docs/cart-boundaries.md`
 - Produces: `@pending` 시나리오가 있는 `.feature`. 실제 HTTP → 실제 DB를 관통하는 슬라이스 1개
 
-- [ ] **Step 1: E-1 — `/cucumber-acceptance`에 승인된 Gherkin 초안 전문을 전달한다**
+- [x] **Step 1: E-1 — `/cucumber-acceptance`에 승인된 Gherkin 초안 전문을 전달한다**
 
 Expected: 합계 계산 시나리오가 `@pending`으로 등록된다. `./gradlew test`가 통과한다(pending은 실패로 집계되지 않는다).
 
-- [ ] **Step 2: E-2 — `tdd-skeleton-builder`에 위임한다. prompt에 `docs/cart-boundaries.md` 경로를 포함한다**
+- [x] **Step 2: E-2 — `tdd-skeleton-builder`에 위임한다. prompt에 `docs/cart-boundaries.md` 경로를 포함한다**
 
 슬라이스는 Gherkin 시나리오 중 가장 단순한 것(빈 장바구니, 예제 4)을 기본 후보로 사용자에게 확인받는다.
 repository 이름은 기록의 `CartRepository`를 사용한다. 타입 구성은 `member`의 `MemberRepository`·`MemberRepositoryImpl`·`MemberRepositoryJpa`·`InMemoryMemberRepository`와 같다.
 
-- [ ] **Step 3: 인수 조건에 쓰기 API가 없으면 `@Sql`로 데이터를 시드한다**
+- [x] **Step 3: 인수 조건에 쓰기 API가 없으면 `@Sql`로 데이터를 시드한다**
 
 장바구니에 라인을 담는 API는 plan-input에 있을 때만 구현한다. 없으면 `src/test/resources/sql/`의 스크립트로 시드한다(`CLAUDE.md` 규칙).
 
-- [ ] **Step 4: 검증한다**
+- [x] **Step 4: 검증한다**
 
 Run: `./gradlew test --rerun-tasks`
 Expected: `BUILD SUCCESSFUL`. 기존 28건이 통과한다. skeleton 시나리오 1건이 실제 DB(`local` profile)에서 통과한다.
@@ -222,16 +222,16 @@ Expected: `BUILD SUCCESSFUL`. 기존 28건이 통과한다. skeleton 시나리�
 - Consumes: Task 4의 unit test 목록
 - Produces: unit test 목록의 모든 항목이 통과하는 구현. 테스트 1개당 커밋 1개
 
-- [ ] **Step 1: `/tdd-rgb <anchor> --gear=mid`를 실행한다**
+- [x] **Step 1: `/tdd-rgb <anchor> --gear=mid`를 실행한다**
 
-- [ ] **Step 2: unit test 목록의 항목마다 Red → Green → Blue → 커밋 → 사용자 검토를 반복한다**
+- [x] **Step 2: unit test 목록의 항목마다 Red → Green → Blue → 커밋 → 사용자 검토를 반복한다**
 
 목록의 순서를 변경하지 않는다. 사이클 중 발견한 새 테스트는 목록에 추가한 뒤 진행한다.
 Blue 단계와 `/tdd-tidy`가 제안한 리팩토링 기법만 적용한다(spec §10).
 
-- [ ] **Step 3: 시나리오가 green이 되면 그 시나리오의 `@pending`을 해제한다**
+- [x] **Step 3: 시나리오가 green이 되면 그 시나리오의 `@pending`을 해제한다**
 
-- [ ] **Step 4: 검증한다**
+- [x] **Step 4: 검증한다**
 
 Run: `./gradlew test --rerun-tasks && grep -rn "@pending" src/test/resources | grep -v "^$" ; git log --oneline main..HEAD`
 Expected: `BUILD SUCCESSFUL`. 합계 계산 `.feature`에 `@pending`이 0건이다. unit test 목록의 항목 수만큼 RGB 커밋이 목록 순서로 존재한다.
@@ -245,20 +245,20 @@ Expected: `BUILD SUCCESSFUL`. 합계 계산 `.feature`에 `@pending`이 0건이�
 - Consumes: `git diff main...HEAD`
 - Produces: 리뷰 발견 목록과 각 발견의 처리(수정 / 수용 + 이유)가 `<anchor>`에 기록된 상태
 
-- [ ] **Step 1: `adversarial-reviewer` agent에 `git diff main...HEAD`의 리뷰를 요청한다**
+- [x] **Step 1: `adversarial-reviewer` agent에 `git diff main...HEAD`의 리뷰를 요청한다**
 
 발견은 실행으로 확인한 뒤 문서에 적는다. Major 이상은 실패하는 테스트를 먼저 작성하고 수정한다. 수용하는 발견은 사용자가 결정한다.
 
-- [ ] **Step 2: `.feature` Examples를 예제 1~5·P1·P2와 다시 대조한다**
+- [x] **Step 2: `.feature` Examples를 예제 1~5·P1·P2와 다시 대조한다**
 
 Expected: Examples의 모든 최종 결제 금액이 예제 1~5·P1·P2의 값이고 green이다.
 
-- [ ] **Step 3: 범위를 점검한다**
+- [x] **Step 3: 범위를 점검한다**
 
 Run: `git diff --stat main...HEAD -- src/main; grep -rln "Order\|stock\|Stock\|ApplicationEvent" src/main || true`
 Expected: `Order` class, stock 패키지, 이벤트 코드가 없다. plan-input에 없는 endpoint가 없다.
 
-- [ ] **Step 4: `<anchor>`의 체크박스를 `git log`와 대조한다**
+- [x] **Step 4: `<anchor>`의 체크박스를 `git log`와 대조한다**
 
 Expected: 체크된 항목마다 대응하는 커밋이 있다. 수행하지 않은 단계(JPA 완성, 계약 테스트, 하드닝 게이트)는 체크되지 않았고 "Phase 3"으로 표시됐다.
 
@@ -270,7 +270,7 @@ Expected: 체크된 항목마다 대응하는 커밋이 있다. 수행하지 않
 **Interfaces:**
 - Consumes: `origin/main`에 반영된 Task 1~7의 커밋 hash
 
-- [ ] **Step 1: `README.md`의 범위 서술과 `CLAUDE.md`의 규칙·샘플 패키지 서술에 장바구니를 추가한다**
+- [x] **Step 1: `README.md`의 범위 서술과 `CLAUDE.md`의 규칙·샘플 패키지 서술에 장바구니를 추가한다**
 
 `CLAUDE.md`의 "샘플 패키지(`member`)" 문장들에 새 패키지를 추가한다. 커밋한다.
 
@@ -284,3 +284,16 @@ Run: `bash scripts/verify-catalog.sh`
 Expected: `0 failed`
 
 - [ ] **Step 4: `INDEX.md`의 Phase 표와 "다음 할 일"을 갱신하고 저널에 기록한다**
+
+---
+
+## 실행 기록 (2026-12-20)
+
+- Task 1~7과 Task 8 Step 1을 완료했다. 브랜치 `samples/phase2-cart-total`, `main`보다 43 커밋 앞선다. push하지 않았다.
+- 검증: `APPROVAL_TESTS_USE_REPORTER=QuietReporter ./gradlew test --rerun-tasks` 68건 통과. docker 없는 실행(`--tests '*InMemory*' --tests '*CartTest' -PwithoutSuites`) 18건 통과. `bash scripts/verify-catalog.sh` 0 failed.
+- plan과 달라진 점:
+    - 사용자 지시로 질의응답과 단계별 승인을 최소화했다. 권장안을 적용한 항목은 각 문서에 "권장안 적용"으로 표시했다.
+    - 기대값 예제는 1~5, P1·P2에 B1~B5가 추가됐다(사용자가 수치를 확인했다). 정본은 앵커 문서의 예제 검산표다.
+    - RGB 구현 순서는 17항목이고 적대적 리뷰가 2항목(B4·B5)을 추가했다.
+    - Task 7의 적대적 리뷰가 금액 계산의 위치를 지적해 계산을 `Cart.total`로 옮겼다(`/system-wide-refactoring`).
+- 남은 것: Task 8 Step 2(`main` merge 확인, push는 사용자), Step 3(push 뒤 기법 목록 갱신), Step 4.
