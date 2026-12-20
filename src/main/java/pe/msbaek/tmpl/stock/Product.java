@@ -27,10 +27,11 @@ public class Product {
         return quantity > stock;
     }
 
-    /// Rejects a deduction of more than the stock, so the stock never goes negative.
+    /// Deducts the quantity. Rejects a deduction of more than the stock, so the stock never goes negative.
     public void deduct(int quantity) {
         if (isShortFor(quantity)) {
             throw new InsufficientStockException(id, stock, quantity);
         }
+        stock -= quantity;
     }
 }

@@ -29,7 +29,9 @@ public class OrderCreatedStockListener {
             for (OrderCreated.Line line : event.lines()) {
                 Product product = productRepository.findById(line.productId()).orElseThrow();
                 product.deduct(line.quantity());
+                productRepository.save(product);
             }
+            eventPublisher.publishEvent(new StockDeducted(event.orderId()));
         } catch (InsufficientStockException e) {
             // Published inside this transaction; the ordering listener runs after it commits.
             eventPublisher.publishEvent(new StockDeductionRejected(event.orderId()));

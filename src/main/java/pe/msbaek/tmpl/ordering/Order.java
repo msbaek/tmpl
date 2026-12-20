@@ -60,6 +60,10 @@ public class Order {
                 .toList());
     }
 
+    public void confirm() {
+        status = OrderStatus.CONFIRMED;
+    }
+
     public void cancel() {
         status = OrderStatus.CANCELLED;
     }
