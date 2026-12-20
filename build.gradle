@@ -46,6 +46,9 @@ tasks.named('test') {
 			excludeEngines 'junit-platform-suite'
 		}
 	}
+	// Forwards -Dcucumber.* (e.g. cucumber.features, cucumber.filter.tags) to the test JVM,
+	// so one scenario can be selected from the command line.
+	systemProperties System.getProperties().findAll { it.key.toString().startsWith('cucumber.') }
 	testLogging {
 		showStandardStreams = true
 	}
