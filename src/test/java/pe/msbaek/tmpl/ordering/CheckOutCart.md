@@ -918,6 +918,15 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 남은 공백: deadlock 자체를 재현하는 테스트는 없다(스레드 둘이 필요하다). 항목 29는 잠금 실패 예외를 거절로 바꾸는 분기를, 항목 30은 차감 순서를 단위 테스트로 검증한다. 차감은 성공했는데 주문 상태 변경이 실패하는 경우(재고는 줄고 주문은 `CREATED`)는 재시도가 없어 복구되지 않는다(`## 미확정` 2, 3).
 - BC 의존 점검: stock이 import하는 ordering 타입은 `OrderCreated`뿐이다. ordering이 import하는 stock 타입은 `StockAvailability`, `StockDeducted`, `StockDeductionRejected`뿐이다.
 
+### 8. 하드닝 게이트 (제안, 실행하지 않음)
+
+- 8단계는 제안만 하는 단계다. 도구는 실행하지 않았다. 실행은 사용자가 결정한다.
+- ① CRAP·DRY 점검: `java -jar crap4java.jar`, `java -jar dry4java.jar src`. 대상은 이번에 추가된 `ordering`의 `Cart.checkOut`·`CartCheckOut`·`Order`와 `stock` 패키지다.
+- ② 구조 정리: ①이 지목한 대상이 있으면 `/system-wide-refactoring`. 알려진 후보는 `OrderStockResultListener`의 두 메서드(조회 → 상태 변경 → 저장의 반복)와 `StockDeduction.deduct`의 두 루프다.
+- ③ mutation: `java -jar mutate4java.jar src/main/java/pe/msbaek/tmpl/stock/StockDeduction.java --max-workers 1`. Phase 2에서 이 도구는 모든 mutant를 timeout으로 판정했다. 같은 결과가 나오면 직접 주입으로 확인한다.
+- ④ Gherkin mutation: Phase 2에서 `gherkin-mutate.py`가 Gradle 9.7.1의 결과 파일 이름을 읽지 못해 실행하지 못했다. 도구가 수정되기 전에는 실행할 수 없다.
+- 이번 Phase에서 직접 주입으로 확인한 것은 진행 기록의 4.4, 4.8, 4.15, 4.17, 4.20, 4.21, 4.26, 4.27, 4.28과 "5. JPA Repository 완성", "7. 적대적 리뷰"에 있다.
+
 ## 배움 로그
 
 - 2026-12-20, 항목 3: `sql/carts.sql`과 `cart-with-line.sql`을 갱신하지 않았다. 테스트 목록은 상태 컬럼 추가와 같은 커밋에서 갱신한다고 적었지만, 컬럼 기본값(`ACTIVE`) 때문에 상태 컬럼이 없는 insert가 그대로 동작한다. 규칙 변경 없음.

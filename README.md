@@ -9,6 +9,7 @@ Boot 버전별 동작 등)을 드러내는 실측 장소이기도 하다.
 - Gradle toolchain은 로컬에 설치된 JDK 25를 사용한다. toolchain 자동 다운로드 저장소는 설정하지 않았다.
 - 예제 도메인 1: `GET /members/{id}` 하나만 다루는 Walking Skeleton — 규약을 보여주는 데 필요한 최소 크기
 - 예제 도메인 2: 장바구니 합계 계산 `GET /carts/{cartId}/total` — 도메인 규칙이 있는 기능을 8단계 절차 전체로 구현한 샘플
+- 예제 도메인 3: 주문 전환 `POST /carts/{cartId}/checkout` — 상태 전이, 두 Bounded Context(`ordering`, `stock`) 사이의 이벤트 처리, 낙관적 잠금을 구현한 샘플
 
 ## 실행
 
@@ -70,11 +71,28 @@ APPROVAL_TESTS_USE_REPORTER=QuietReporter ./gradlew test   # agent·CI: 승인 �
 | 내부 컬렉션의 LAZY 매핑과 `@EntityGraph`, 계약 테스트가 그 설정을 검증 | `Cart`, `CartRepositoryJpa`, `CartRepositoryContractTest` |
 | 적대적 리뷰와 그 결과의 처리 | `CalculateCartTotal.md`의 "7. 적대적 리뷰" |
 
+주문 전환 샘플(`ordering`, `stock` 패키지)이 추가로 보여주는 규약:
+
+| 규약 | 코드·문서 |
+|---|---|
+| 앵커 문서 — 규칙, 예제 검산표, Gherkin, 테스트 목록, critic 검증 반영, 단계별 진행 기록 | `src/test/java/pe/msbaek/tmpl/ordering/CheckOutCart.md` |
+| BC 단위 패키지와 BC 사이의 계약 타입 | `stock.StockAvailability`, `ordering.OrderCreated`, `stock.StockDeducted`, `stock.StockDeductionRejected` |
+| 상태 전이는 도메인 객체에 | `Cart.checkOut`, `Order.confirm`·`cancel`, `Product.deduct` |
+| 한 요청의 트랜잭션 셋 — 커밋 뒤 이벤트 발행, BC마다 자기 트랜잭션 | `CheckOutController`, `CartCheckOut`, `StockDeduction`, `OrderStockResultListener` |
+| 낙관적 잠금과 스레드 없는 동시성 테스트 | `Cart`·`Product`의 `@Version`, `CartCheckOutConcurrencyTest`, `ProductOptimisticLockTest`, `StockDeductionConflictTest` |
+| 실패 주입으로 원자성 검증 | `CartCheckOutAtomicityTest` |
+| 시나리오가 관찰하지 못하는 시점의 관찰 — 테스트용 이벤트 listener | `CheckOutApiTest`의 `AfterCheckOutCommitHook` |
+| enum을 문자열 컬럼에 저장 | `CartStatusConverter`, `OrderStatusConverter` |
+| Green 예상 테스트의 탐지 확인(틀린 구현 주입) | `CheckOutCart.md`의 진행 기록 4.x |
+| 적대적 리뷰가 구조를 변경한 사례 | `CheckOutCart.md`의 "7. 적대적 리뷰" |
+
 파일·커밋 단위 기법 목록은 [`docs/technique-catalog.md`](docs/technique-catalog.md)에 있다.
 
 ## 정본 문서
 
 `src/test/java/pe/msbaek/tmpl/ordering/CalculateCartTotal.md` — 8단계 절차 전체(1~8)를 수행한 샘플.
+
+`src/test/java/pe/msbaek/tmpl/ordering/CheckOutCart.md` — 상태 전이와 두 BC에 걸친 기능의 샘플. Walking Skeleton(3단계)은 프로젝트에서 한 번만 수행하므로 이 문서에서는 수행하지 않았다.
 
 `src/test/java/pe/msbaek/tmpl/member/Member.md` — 플러그인의 `/tdd web-app` 템플릿 문서 **샘플**.
 플러그인 현행 템플릿의 8단계 절차(앵커 → 인수 셋업 → Walking Skeleton → RGB → JPA → DSL →

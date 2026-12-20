@@ -70,8 +70,8 @@
 
 ### Task 3: 인수 테스트 셋업
 
-- [ ] **Step 1: `/cucumber-acceptance`** — 모든 시나리오는 `@pending`. 승인 Step은 `NamerWrapper`를 사용한다(Phase 2의 `CartTotalSteps`와 같은 방식).
-- [ ] **Step 2: 검증** — `APPROVAL_TESTS_USE_REPORTER=QuietReporter ./gradlew test --rerun-tasks` 통과, 기존 68건 유지. dry-run으로 undefined step이 없음을 확인한다. 승인 Step은 실행해 본 적이 없다는 사실을 진행 기록에 적는다.
+- [x] **Step 1: `/cucumber-acceptance`** — 모든 시나리오는 `@pending`. 승인 Step은 `NamerWrapper`를 사용한다(Phase 2의 `CartTotalSteps`와 같은 방식).
+- [x] **Step 2: 검증** — `APPROVAL_TESTS_USE_REPORTER=QuietReporter ./gradlew test --rerun-tasks` 통과, 기존 68건 유지. dry-run으로 undefined step이 없음을 확인한다. 승인 Step은 실행해 본 적이 없다는 사실을 진행 기록에 적는다.
 
 ### Task 4: Walking Skeleton — 수행하지 않는다
 
@@ -82,30 +82,38 @@ Walking Skeleton은 프로젝트에서 한 번만 수행한다(사용자 지시,
 
 ### Task 5: RGB 사이클 (mid 기어)
 
-- [ ] **Step 1: 테스트 목록의 항목마다 Red → Green → Blue → 커밋 → 메인의 diff 검토를 반복한다**
-- [ ] **Step 2: 검증** — `.feature`에 `@pending` 0건. 전체 테스트 통과. 테스트 목록의 항목 수만큼 커밋이 목록 순서로 존재한다.
+- [x] **Step 1: 테스트 목록의 항목마다 Red → Green → Blue → 커밋 → 메인의 diff 검토를 반복한다**
+- [x] **Step 2: 검증** — `.feature`에 `@pending` 0건. 전체 테스트 통과. 테스트 목록의 항목 수만큼 커밋이 목록 순서로 존재한다.
 
 ### Task 6: 계약 테스트와 DSL
 
-- [ ] **Step 1: `OrderRepository`와 `ProductRepository`의 계약 테스트를 JPA와 in-memory 양쪽에서 실행한다** — `CartRepositoryContractTest`와 같은 형태. 실패 주입으로 각 테스트가 공허하지 않음을 확인한다.
-- [ ] **Step 2: Test Data Builder와 `inMemory` profile의 API 테스트를 추가한다**
-- [ ] **Step 3: 검증** — 전체 테스트 통과. docker 없는 실행 통과.
+- [x] **Step 1: `OrderRepository`와 `ProductRepository`의 계약 테스트를 JPA와 in-memory 양쪽에서 실행한다** — `CartRepositoryContractTest`와 같은 형태. 실패 주입으로 각 테스트가 공허하지 않음을 확인한다.
+- [x] **Step 2: Test Data Builder와 `inMemory` profile의 API 테스트를 추가한다**
+- [x] **Step 3: 검증** — 전체 테스트 통과. docker 없는 실행 통과.
 
 ### Task 7: 적대적 리뷰와 범위 점검
 
-- [ ] **Step 1: `adversarial-reviewer`에 Phase 3의 diff 리뷰를 요청한다** — 지적은 실행으로 재현한다. Major 이상은 실패하는 테스트를 먼저 작성하고 수정한다. 수용은 사용자가 결정한다.
-- [ ] **Step 2: Examples를 예제 6a·6b·7·C1~C4와 다시 대조한다**
-- [ ] **Step 3: BC 의존을 점검한다**
+- [x] **Step 1: `adversarial-reviewer`에 Phase 3의 diff 리뷰를 요청한다** — 지적은 실행으로 재현한다. Major 이상은 실패하는 테스트를 먼저 작성하고 수정한다. 수용은 사용자가 결정한다.
+- [x] **Step 2: Examples를 예제 6a·6b·7·C1~C4와 다시 대조한다**
+- [x] **Step 3: BC 의존을 점검한다**
 
 Run: `grep -rn "import pe.msbaek.tmpl.ordering" src/main/java/pe/msbaek/tmpl/stock; grep -rn "import pe.msbaek.tmpl.stock.Product" src/main/java/pe/msbaek/tmpl/ordering`
 Expected: stock이 ordering의 aggregate 타입을 import하지 않는다. ordering이 `Product`를 import하지 않는다. BC 사이의 계약 타입만 예외이고 앵커 문서에 기록돼 있다.
 
-- [ ] **Step 4: 앵커 문서의 체크박스를 `git log`와 대조한다**
-- [ ] **Step 5: 하드닝 제안** — CRAP·DRY, 가장 복잡한 파일 1개의 mutation(도구가 timeout으로만 판정하면 직접 주입으로 확인한다).
+- [x] **Step 4: 앵커 문서의 체크박스를 `git log`와 대조한다**
+- [x] **Step 5: 하드닝 제안** — CRAP·DRY, 가장 복잡한 파일 1개의 mutation(도구가 timeout으로만 판정하면 직접 주입으로 확인한다).
 
 ### Task 8: 진입 문서와 기법 목록
 
-- [ ] **Step 1: `README.md`와 `CLAUDE.md`에 주문 전환과 stock BC를 반영한다** — BC 사이의 의존 규칙, 이벤트 처리 규칙, 샘플 패키지 삭제 시 함께 삭제할 것.
+- [x] **Step 1: `README.md`와 `CLAUDE.md`에 주문 전환과 stock BC를 반영한다** — BC 사이의 의존 규칙, 이벤트 처리 규칙, 샘플 패키지 삭제 시 함께 삭제할 것.
 - [ ] **Step 2: 사용자에게 `main` merge 확인과 push를 요청한다**
 - [ ] **Step 3: push 뒤 기법 목록을 갱신한다** — "아직 샘플이 없는 것"의 "둘 이상의 aggregate에 걸친 상태 전이와 BC 사이의 이벤트 처리"를 삭제하고 행을 추가한다. `bash scripts/verify-catalog.sh`.
 - [ ] **Step 4: 인계 문서(`INDEX.md`)와 저널을 갱신한다**
+
+## 실행 기록 (2026-12-20)
+
+- Task 1~7과 Task 8의 Step 1을 수행했다. 상세는 앵커 문서 `src/test/java/pe/msbaek/tmpl/ordering/CheckOutCart.md`의 `## 진행 기록`에 있다.
+- 테스트 목록은 28항목으로 확정했고(critic 3회), 적대적 리뷰에서 4항목을 추가해 32항목이다.
+- plan과 달라진 것: (1) enum 매핑을 `AttributeConverter`로 정했다(사용자 결정). (2) 적대적 리뷰 뒤 이벤트 처리 구조를 "전환 커밋 뒤 Controller가 발행"으로 바꿨다(사용자 결정). (3) Task 7 Step 5의 하드닝 도구는 실행하지 않고 제안만 했다.
+- 마지막 검증: 전체 134건 통과, docker 없는 실행 44건 통과.
+- 남은 것: Task 8의 Step 2~4(`main` merge 확인, push, 기법 목록 갱신, 인계 문서).
