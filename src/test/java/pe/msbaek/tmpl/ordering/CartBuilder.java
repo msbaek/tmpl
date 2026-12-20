@@ -14,6 +14,8 @@ class CartBuilder {
     private final List<CartLine> lines = new ArrayList<>();
     /// Null keeps the default status of a new cart.
     private CartStatus status;
+    /// Null leaves the id to the store.
+    private Long id;
 
     static CartBuilder aCart() {
         return new CartBuilder();
@@ -35,9 +37,18 @@ class CartBuilder {
         return this;
     }
 
+    /// For a cart that is read but never saved, where the reader needs the id (Order.from copies it).
+    /// A cart that goes to a repository is built without it: the store assigns the id.
+    CartBuilder withId(long id) {
+        this.id = id;
+        return this;
+    }
+
     Cart build() {
-        // The package-private constructor sets the status without a production setter.
-        Cart cart = status == null ? new Cart() : new Cart(null, status);
+        // The package-private constructor sets the id and the status without a production setter.
+        Cart cart = id == null && status == null
+                ? new Cart()
+                : new Cart(id, status == null ? CartStatus.ACTIVE : status);
         for (CartLine line : lines) {
             cart.addLine(line.productId(), line.unitPrice(), line.quantity());
         }

@@ -7,9 +7,9 @@
 - [x] 1. 앵커 작성 (규칙 + 예제 검산표 + 미확정)
 - [x] 2. 인수 테스트 셋업 (.feature + Runner, 미구현은 @pending — .feature가 시나리오의 실행되는 정본)
 - [x] 3. Walking Skeleton 구현 — 수행하지 않음(프로젝트에서 이미 수행. `CalculateCartTotal.md`의 3번)
-- [ ] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
-- [ ] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
-- [ ] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
+- [x] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
+- [x] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
+- [x] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
 - [ ] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
 - [ ] 8. 하드닝 게이트 (① CRAP·DRY 분석 → ② /system-wide-refactoring → ③ mutation 대표 파일 1개 — 제안만, 실행은 사용자 결정)
 
@@ -869,6 +869,24 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 결과: 프로덕션 변경 없이 통과했다. 예상과 같았다.
 - 탐지 확인: 사전 확인 루프를 제거하면 `expected: 10 but was: 8`로 실패한다(주입 후 원복). 트랜잭션이 없어 롤백이 일어나지 않으므로, 모든 라인을 확인한 뒤 차감하는 구현만 통과한다.
 - 메인 세션이 직접 작성했다.
+
+### 5. JPA Repository 완성 — 계약 테스트
+
+- `OrderRepository` 계약 8항목, `ProductRepository` 계약 6항목을 추가하고 `CartRepository` 계약에 3항목을 보강했다. 각 계약은 JPA 어댑터(`@DataJpaTest`, `local` profile)와 in-memory 어댑터 양쪽에서 실행된다. 추가된 테스트는 34건이다.
+- `OrderRepository`: id 부여, 장바구니 ID·상태·라인 (상품 ID, 단가, 수량)의 왕복, 확정·취소 뒤 재저장, 스냅샷 2항목. 단가는 어느 시나리오도 관찰하지 않아 이 계약이 검증한다.
+- `ProductRepository`: 지정 id의 재고 왕복, 차감 뒤 재저장, 스냅샷 2항목. 이 계약 고유의 id(370_001, 370_002)만 사용하고 그 행만 삭제한다.
+- `CartRepository` 보강: `ACTIVE`·`ORDER_CREATED`의 왕복, 전환 뒤 재저장(상태와 라인 유지). 이전 계약은 재저장을 범위 밖으로 두었다. 이제 `CartCheckOut`이 조회 → 전환 → 저장을 한다.
+- 낙관적 잠금은 계약 밖이다. JPA 어댑터만 오래된 사본의 저장을 거부한다(`CartCheckOutConcurrencyTest`, `ProductOptimisticLockTest`가 검증한다).
+- 계약이 드러낸 프로덕션 결함은 없다. 첫 실행에서 모두 통과했다. 그래서 항목마다 틀린 구현을 주입해 실패를 확인하고 테스트 주석의 "Failure injection:"에 기록했다.
+- 주입으로 확인하지 못한 것: JPA 쪽의 "없는 id"와 "id 부여". JPA 쪽에서 단가와 재고의 단언 자체(주입이 단언 이전의 오류로 실패했다. 단언은 in-memory 주입으로 확인했다).
+- 이 단계는 범용 에이전트가 수행했고 메인 세션이 전체 테스트(130건, 실패 0)와 diff를 확인했다.
+
+### 6. DSL 개선
+
+- Steps(`CheckOutSteps`)는 파싱과 위임만 한다. SUT 호출, 시드, 관찰은 Protocol Driver `CheckOutApi`에 있다. 합계 계산의 Steps와 시나리오 범위의 상태를 공유하고 같은 Step 문장을 두 번 정의하지 않는다.
+- `CartBuilder`에 `withProductLine(상품 ID, 수량)`, `withStatus`, `withId`를 추가했다. 기존 `withLine(단가, 수량)`의 동작은 그대로다.
+- `Product`의 Test Data Builder는 만들지 않았다. 속성이 id와 재고 둘이라 생성자가 더 짧다.
+- `inMemory` profile의 API 테스트는 `CheckOutInMemoryApiTest`(항목 27)다.
 
 ## 배움 로그
 

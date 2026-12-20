@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 /// The store assigns ids, as the JPA adapter does (IDENTITY), so neither adapter has its own id policy.
 /// Stores and returns copies, as InMemoryMemberRepository does: JPA hands back a detached copy.
 /// CartRepositoryContractTest runs the same contract against this adapter and the JPA adapter.
-/// Saving a cart that already has an id is outside that contract: no caller does it.
+/// Saving a cart that already has an id overwrites the stored cart: CartCheckOut does it.
 @Repository
 @Profile("inMemory")
 public class InMemoryCartRepository implements CartRepository {
