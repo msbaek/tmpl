@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Version;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
@@ -34,6 +35,14 @@ public class Cart {
     @Column(nullable = false)
     @ColumnDefault("'ACTIVE'")
     private CartStatus status = CartStatus.ACTIVE;
+
+    /// Optimistic lock: of two check-outs that read the same ACTIVE cart, the later commit fails,
+    /// so a cart is converted into one order only.
+    /// The column default gives rows that existed before the column version 0.
+    @Version
+    @Column(nullable = false)
+    @ColumnDefault("0")
+    private long version;
 
     /// LAZY by default; loaded explicitly by @EntityGraph on CartRepositoryJpa.findById.
     @ElementCollection

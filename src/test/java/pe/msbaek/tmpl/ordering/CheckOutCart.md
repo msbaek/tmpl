@@ -588,7 +588,7 @@ Feature: 장바구니 주문 전환
 
 동시성 (낙관적 잠금, 실제 DB)
 
-- [ ] 22. [U] 요청 A가 장바구니를 읽은 직후 경쟁 전환이 먼저 커밋되면 A는 거부되고 이 장바구니의 주문은 하나다 (규칙 26, 18, 3) — Red 예상. 가정: `Cart`에 version이 없다. 새 구성 요소: `Cart`의 낙관적 잠금 version과 컬럼, `sql/carts.sql`·`cart-with-line.sql`의 version 값 갱신(고유 ID와 version을 함께 시드), `CartRepository` decorator 훅.
+- [x] 22. [U] 요청 A가 장바구니를 읽은 직후 경쟁 전환이 먼저 커밋되면 A는 거부되고 이 장바구니의 주문은 하나다 (규칙 26, 18, 3) — Red 예상. 가정: `Cart`에 version이 없다. 새 구성 요소: `Cart`의 낙관적 잠금 version과 컬럼, `sql/carts.sql`·`cart-with-line.sql`의 version 값 갱신(고유 ID와 version을 함께 시드), `CartRepository` decorator 훅.
 - [ ] 23. [U] 같은 훅에서 HTTP 요청은 409로 응답하고 이 장바구니의 주문은 하나다 (규칙 26, 21) — Red 예상. 가정: 항목 22의 Green은 충돌 예외를 그대로 전파한다. 새 구성 요소: 낙관적 잠금 충돌의 409 handler.
 - [ ] 24. [U] 같은 상품을 읽은 트랜잭션 둘 중 나중에 커밋하는 차감은 충돌로 실패한다 (규칙 27, 19) — Red 예상. 가정: `Product`에 version이 없다. 새 구성 요소: `Product`의 낙관적 잠금 version과 컬럼. 단언은 "나중 커밋의 실패"다. 재고 10 → 8은 잠금이 없어도 같은 값이라 판별하지 못한다.
 - [ ] 25. [U] 차감 처리 중 재고 충돌이 발생하면 그 주문은 `CANCELLED`이고 장바구니는 `ORDER_CREATED`를 유지한다 (규칙 27, 17. 재고는 경쟁 처리의 결과 8) — Red 예상. 가정: 항목 16의 listener가 충돌 예외를 처리하지 않아 주문이 `CREATED`로 남는다. 새 구성 요소: 충돌을 거절과 같이 처리(재고 변경 없음, 주문 `CANCELLED`), `ProductRepository` decorator 훅. 재고 수치는 잠금 유무를 판별하지 못한다.
@@ -816,6 +816,14 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 공허하지 않은지 확인: 응답의 상태를 `"CONFIRMED"`로 고정하면 이 테스트가 `expected: "CANCELLED" but was: "CONFIRMED"`로 실패한다(주입 후 원복).
 - 테스트 구조: 항목 17의 `IntermediateStateObserver`를 `AfterCheckOutCommitHook.runOnce(Runnable)`로 일반화했다. 훅은 한 번 실행한 뒤 스스로 꺼진다. 항목 17은 읽기를, 이 항목은 쓰기를 훅에 넘긴다.
 - 메인 세션이 직접 작성했다.
+
+### 4.22 동시 전환 — 장바구니의 낙관적 잠금 (항목 22)
+
+- Red: `CartCheckOutConcurrencyTest`(`local` profile, 스레드 없음). 포트 `CartRepository`의 테스트용 decorator `AfterCartReadHook`(nested `@TestConfiguration`의 `@Primary` bean)이 요청 A의 `findById` 반환 직전에 경쟁 전환을 `REQUIRES_NEW` 트랜잭션으로 실행해 커밋한다. 훅은 한 번만 실행한다. A는 프로덕션의 `CartCheckOut.checkOut`을 직접 호출한다. 테스트가 연 트랜잭션은 없다.
+- 실패 메시지는 "[request A must be rejected] Expecting actual not to be null"이다(잠금이 없어 A도 성공했다). 훅이 실행됐다는 단언은 통과했다.
+- Green: `Cart`에 `@Version` 필드를 추가했다. 컬럼 기본값 0으로 기존 행을 읽는다. A의 커밋은 낙관적 잠금 충돌로 실패하고 A의 주문 저장은 함께 롤백된다. 주문은 1건이고 장바구니는 `ORDER_CREATED`다.
+- `sql/carts.sql`과 `cart-with-line.sql`은 갱신하지 않았다. version 컬럼의 기본값으로 insert가 그대로 동작한다.
+- Blue: 정리할 대상이 없다. 메인 세션이 Green을 직접 수행했다.
 
 ## 배움 로그
 
