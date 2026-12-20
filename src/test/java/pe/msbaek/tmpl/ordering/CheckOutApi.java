@@ -62,8 +62,12 @@ public class CheckOutApi {
 
     /// Saves a cart with the given lines and status through the repository port and returns its id.
     public long seedCart(List<SeedLine> lines, String status) {
-        throw new UnsupportedOperationException(
-                "RGB item 3/5/6: CartBuilder line with a fixed product id, Cart status (ACTIVE, ORDER_CREATED) seed");
+        if (!lines.isEmpty() || !CartStatus.ACTIVE.name().equals(status)) {
+            throw new UnsupportedOperationException(
+                    "RGB item 5/6: CartBuilder line with a fixed product id, Cart status ORDER_CREATED seed");
+        }
+        // An empty ACTIVE cart: the status is the default of a new cart (the scenario asserts it afterwards).
+        return cartRepository.save(CartBuilder.aCart().build()).getId();
     }
 
     /// Saves a cart with one line of the given unit price and quantity (scenario C6, a total calculation).
@@ -120,8 +124,7 @@ public class CheckOutApi {
 
     /// Reads the status of a cart from the repository port.
     public String cartStatusOf(long cartId) {
-        throw new UnsupportedOperationException(
-                "RGB item 3: Cart status, read the status through CartRepository");
+        return cartRepository.findById(cartId).orElseThrow().getStatus().name();
     }
 
     /// Reads the stock of a product from the repository port.

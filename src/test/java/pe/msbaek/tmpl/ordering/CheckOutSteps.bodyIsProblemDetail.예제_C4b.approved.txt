@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Conflict","status":409,"detail":"라인이 없는 장바구니는 주문으로 전환할 수 없습니다","instance":"/carts/{cartId}/checkout"}

@@ -60,7 +60,6 @@ Feature: 장바구니 주문 전환
       And 장바구니는 ORDER_CREATED 상태다
       And 상품 A의 재고는 10개다
 
-    @pending
     Scenario: 예제 C4b. 빈 장바구니는 전환하지 않는다
       Given 라인이 없는 장바구니가 ACTIVE 상태로 저장되어 있다
       When 주문 전환을 요청하면

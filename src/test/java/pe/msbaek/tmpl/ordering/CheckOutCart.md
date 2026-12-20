@@ -560,7 +560,7 @@ Feature: 장바구니 주문 전환
 
 - [x] 1. [G] 거부-2 — 숫자가 아닌 식별자는 400으로 거부한다 — Red 예상. 가정: `POST /carts/{cartId}/checkout` 매핑이 없다. 새 구성 요소: endpoint 하나(`Long` 경로 변수). 400은 Spring의 기본 동작이다.
 - [x] 2. [G] 거부-1 — 저장되지 않은 장바구니는 404로 거부한다 — Red 예상. 가정: 직전 endpoint는 조회하지 않는다. 새 구성 요소: `CartRepository.findById` 호출(기존 포트), Driver의 `ensureNoCart`. 기존 `CartNotFoundException`·404 handler를 재사용한다.
-- [ ] 3. [G] C4b — 빈 장바구니는 409로 거부한다 — Red 예상. 가정: endpoint가 장바구니를 조회만 하고 `Cart`에 상태가 없다. Then의 "장바구니는 ACTIVE 상태다"가 상태를 읽으므로 상태 읽기가 없어 Red가 성립한다. 새 구성 요소: `Cart`의 상태(필드와 컬럼, 값은 `ACTIVE`), 라인 없음 판정, 409 거부 예외와 handler, Driver의 빈 장바구니 시드와 상태 읽기, `sql/carts.sql`·`cart-with-line.sql`의 컬럼 갱신. "주문은 생성되지 않는다"는 테스트 쪽 `JdbcTemplate`이 `orders`를 읽는다. 테이블이 없으면 조회가 실패하므로 최소 `Order` 엔티티(테이블 `orders`, 식별자와 장바구니 ID)도 이 항목의 새 구성 요소다.
+- [x] 3. [G] C4b — 빈 장바구니는 409로 거부한다 — Red 예상. 가정: endpoint가 장바구니를 조회만 하고 `Cart`에 상태가 없다. Then의 "장바구니는 ACTIVE 상태다"가 상태를 읽으므로 상태 읽기가 없어 Red가 성립한다. 새 구성 요소: `Cart`의 상태(필드와 컬럼, 값은 `ACTIVE`), 라인 없음 판정, 409 거부 예외와 handler, Driver의 빈 장바구니 시드와 상태 읽기, `sql/carts.sql`·`cart-with-line.sql`의 컬럼 갱신. "주문은 생성되지 않는다"는 테스트 쪽 `JdbcTemplate`이 `orders`를 읽는다. 테이블이 없으면 조회가 실패하므로 최소 `Order` 엔티티(테이블 `orders`, 식별자와 장바구니 ID)도 이 항목의 새 구성 요소다.
 - [ ] 4. [U] 새 장바구니의 상태는 `ACTIVE`다 (규칙 25) — Green 예상. 가정: 항목 3의 Green이 상태 필드의 기본값을 `ACTIVE`로 둔다. 새 구성 요소 없음.
 - [ ] 5. [G] 예제 7 — 전환 시점에 재고가 부족하면 전환을 거부한다 — Red 예상. 가정: 항목 3의 endpoint는 빈 장바구니만 거부하고 재고를 조회하지 않는다. 새 구성 요소: stock의 `Product`, `ProductRepository` 포트와 JPA 어댑터와 Spring Data 인터페이스, in-memory 어댑터, Driver의 재고 시드와 읽기, stock이 수행하는 재고 확인(첫 라인의 `수량 > 재고`)과 ordering이 그 결과로 거부하는 409.
 - [ ] 6. [G] C4a — 이미 `ORDER_CREATED`인 장바구니는 409로 거부한다 — Red 예상. 가정: `Cart`의 상태 값은 `ACTIVE` 하나뿐이다. 새 구성 요소: 상태 값 `ORDER_CREATED`, 조건 3 판정(상태가 `ACTIVE`가 아니면 거부), Driver의 상태 시드. 재고는 10이라 조건 2는 통과한다.
@@ -666,4 +666,14 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - `@Transactional`은 이 시나리오가 요구하지 않아 추가하지 않았다.
 - Blue: 정리할 대상이 없다(조회 한 줄). 메인 세션이 diff로 판단했다.
 
+### 4.3 예제 C4b — 빈 장바구니 (항목 3)
+
+- Red: C4b의 `@pending`을 해제하고 Driver의 빈 장바구니 시드와 상태 읽기를 채웠다. 테스트 쪽이 `CartStatus.ACTIVE`와 `Cart.getStatus()`를 설계했다. 프로덕션에 없어 컴파일이 실패했다.
+- Green: `CartStatus`(값은 `ACTIVE`)와 `Cart`의 상태 필드, 빈 장바구니를 거부하는 `Cart.checkOut()`, `CheckOutRejectedException`과 409 handler, 최소 `Order` 엔티티(테이블 `orders`, `id`와 `cart_id`)를 추가했다. Controller는 조회와 `cart.checkOut()` 호출만 한다.
+- 상태 컬럼은 `@ColumnDefault("'ACTIVE'")`다. `ddl-auto: update`가 컬럼을 추가할 때 기존 행이 `ACTIVE`로 채워진다.
+- 409 본문의 `detail`에 장바구니 id를 넣지 않았다. id는 실행마다 달라지고 승인 전 치환은 `instance`만 대상으로 한다.
+- Blue: `Cart`의 import 순서만 정렬했다. 그 외 정리할 대상이 없다. 메인 세션이 diff로 판단했다.
+
 ## 배움 로그
+
+- 2026-12-20, 항목 3: `sql/carts.sql`과 `cart-with-line.sql`을 갱신하지 않았다. 테스트 목록은 상태 컬럼 추가와 같은 커밋에서 갱신한다고 적었지만, 컬럼 기본값(`ACTIVE`) 때문에 상태 컬럼이 없는 insert가 그대로 동작한다. 규칙 변경 없음.

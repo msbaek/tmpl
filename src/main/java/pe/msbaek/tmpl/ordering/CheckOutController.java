@@ -18,6 +18,7 @@ public class CheckOutController {
 
     @PostMapping("/carts/{cartId}/checkout")
     public void checkOut(@PathVariable Long cartId) {
-        cartRepository.findById(cartId).orElseThrow(() -> new CartNotFoundException(cartId));
+        Cart cart = cartRepository.findById(cartId).orElseThrow(() -> new CartNotFoundException(cartId));
+        cart.checkOut();
     }
 }

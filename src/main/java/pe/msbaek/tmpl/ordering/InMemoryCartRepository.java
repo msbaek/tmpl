@@ -37,7 +37,7 @@ public class InMemoryCartRepository implements CartRepository {
     }
 
     private Cart copyOf(Long id, Cart source) {
-        Cart copy = new Cart(id);
+        Cart copy = new Cart(id, source.getStatus());
         for (CartLine line : source.getLines()) {
             copy.addLine(line.productId(), line.unitPrice(), line.quantity());
         }

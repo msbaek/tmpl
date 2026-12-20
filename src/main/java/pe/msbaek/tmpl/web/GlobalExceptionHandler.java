@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pe.msbaek.tmpl.member.MemberNotFoundException;
 import pe.msbaek.tmpl.ordering.CartNotFoundException;
+import pe.msbaek.tmpl.ordering.CheckOutRejectedException;
 import pe.msbaek.tmpl.ordering.NegativeAmountException;
 
 /// Error handling is separated from controllers from the start: one place per status,
@@ -33,5 +34,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NegativeAmountException.class)
     public ProblemDetail badRequest(NegativeAmountException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler(CheckOutRejectedException.class)
+    public ProblemDetail conflict(CheckOutRejectedException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
     }
 }

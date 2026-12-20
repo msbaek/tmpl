@@ -1,8 +1,11 @@
 package pe.msbaek.tmpl.ordering;
 
 import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -10,6 +13,7 @@ import jakarta.persistence.JoinColumn;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
+import org.hibernate.annotations.ColumnDefault;
 
 /// Aggregate root of the ordering context. The store assigns the id.
 /// Lines are owned by the cart and mapped as a LAZY collection loaded with @EntityGraph.
@@ -24,6 +28,12 @@ public class Cart {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /// The column default lets rows that existed before the column was added (ddl-auto: update) load as ACTIVE.
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    @ColumnDefault("'ACTIVE'")
+    private CartStatus status = CartStatus.ACTIVE;
+
     /// LAZY by default; loaded explicitly by @EntityGraph on CartRepositoryJpa.findById.
     @ElementCollection
     @CollectionTable(name = "cart_line", joinColumns = @JoinColumn(name = "cart_id"))
@@ -34,6 +44,13 @@ public class Cart {
 
     public void addLine(long productId, long unitPrice, int quantity) {
         lines.add(new CartLine(productId, unitPrice, quantity));
+    }
+
+    /// Rejects the check-out of a cart without lines.
+    public void checkOut() {
+        if (lines.isEmpty()) {
+            throw new CheckOutRejectedException("라인이 없는 장바구니는 주문으로 전환할 수 없습니다");
+        }
     }
 
     /// Calculates the total for the given coupon and mileage amounts (0 when the request omits them).
@@ -75,7 +92,8 @@ public class Cart {
     }
 
     /// For the in-memory adapter, which assigns ids itself and hands out copies.
-    Cart(Long id) {
+    Cart(Long id, CartStatus status) {
         this.id = id;
+        this.status = status;
     }
 }
