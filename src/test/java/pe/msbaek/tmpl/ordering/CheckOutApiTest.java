@@ -8,16 +8,13 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.context.event.EventListener;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import pe.msbaek.tmpl.stock.ProductRepository;
@@ -71,7 +68,8 @@ class CheckOutApiTest {
 
     /// Test-only listener, registered only for this class (a nested @TestConfiguration is not component-scanned,
     /// so other tests and the Cucumber scenarios never see it; the cost is one more Spring context).
-    /// It runs an action once between the commit of the check-out transaction and the stock deduction.
+    /// It runs an action once between the commit of the check-out transaction and the stock deduction:
+    /// it listens to the same event as the production deduction listener and runs before it.
     @TestConfiguration
     static class AfterCheckOutCommitHookConfig {
         @Bean
@@ -90,9 +88,10 @@ class CheckOutApiTest {
         }
 
         // Highest precedence: runs before the production deduction listener, whose order is the lowest by default.
-        // REQUIRES_NEW: right after the commit the finished transaction's resources are still bound.
+        // REQUIRES_NEW: the action reads and writes through its own connection. If the event were published
+        // inside the check-out transaction, the action would not see the uncommitted order and would fail.
         @Order(Ordered.HIGHEST_PRECEDENCE)
-        @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+        @EventListener
         @Transactional(propagation = Propagation.REQUIRES_NEW)
         public void onOrderCreated(OrderCreated event) {
             Runnable armed = action;
@@ -100,8 +99,7 @@ class CheckOutApiTest {
                 return;
             }
             action = null;
-            // The action only reads or writes: an exception in an AFTER_COMMIT listener is just logged,
-            // so assertions belong to the test method.
+            // The action only reads or writes; assertions belong to the test method.
             armed.run();
         }
     }
@@ -130,12 +128,9 @@ class CheckOutApiTest {
     @Autowired
     ApplicationEventPublisher eventPublisher;
 
-    @Autowired
-    PlatformTransactionManager transactionManager;
-
     private CheckOutApi checkOutApi() {
         return new CheckOutApi(mockMvc, cartRepository, productRepository, jdbcTemplate,
-                orderRepository, eventPublisher, new TransactionTemplate(transactionManager));
+                orderRepository, eventPublisher);
     }
 
     @Test

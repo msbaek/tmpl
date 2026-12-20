@@ -10,7 +10,7 @@
 - [x] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
 - [x] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
 - [x] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
-- [ ] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
+- [x] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
 - [ ] 8. 하드닝 게이트 (① CRAP·DRY 분석 → ② /system-wide-refactoring → ③ mutation 대표 파일 1개 — 제안만, 실행은 사용자 결정)
 
 ## 규칙
@@ -232,6 +232,12 @@
 - 테스트용 이벤트 listener의 조건(MJ-2): (1) listener는 값을 읽거나 쓰고 기록만 한다. 단언은 테스트 메서드가 한다. `AFTER_COMMIT` listener 안의 예외는 로그로만 남아 단언 실패가 테스트 실패가 되지 않는다. (2) 차감 listener보다 먼저 실행되도록 `@Order`로 순서를 고정한다. (3) 읽기와 쓰기는 `REQUIRES_NEW` 트랜잭션에서 한다. 커밋 직후에는 끝난 트랜잭션의 자원이 아직 바인딩돼 있다. (4) 해당 테스트에서만 켠다. 이 Spring 동작은 문서로 확정하지 않고 해당 항목의 Red에서 실행으로 확인한다.
 - 주문 저장과 장바구니 상태 전이의 원자성(규칙 3)을 실패 주입으로 검증한다. `OrderRepository` 포트의 테스트용 decorator가 저장에서 예외를 발생시킨다. 단언은 장바구니 `ACTIVE`, 주문 없음이다. 장바구니를 먼저 커밋하고 주문을 나중에 저장하는 구현을 탐지한다(MJ-3). 권장안 적용.
 - 201 + `CANCELLED`(차감이 거절된 전환 요청)는 검산표에 행을 추가하지 않는다. 입력과 결과의 수치가 예제 C2와 같고(수량 2, 차감 시점 재고 1), 다른 점은 시작 방식(HTTP 요청)뿐이다. 응답 형태는 규칙 20이 정한다.
+
+결정된 항목 (2026-12-20, 적대적 리뷰 — critical 2, major 2):
+
+- 이벤트 처리 구조(사용자 결정): 전환의 ordering 트랜잭션(`CartCheckOut`)이 커밋된 뒤 `CheckOutController`가 `OrderCreated`를 발행한다. stock의 차감 listener와 ordering의 결과 listener는 `@EventListener`이고 각자의 트랜잭션에서 실행된다. 요청 하나는 트랜잭션 셋을 차례로 실행하고 connection을 한 번에 하나만 사용한다. 이 결정은 위 묶음들의 `@TransactionalEventListener(AFTER_COMMIT)`·`REQUIRES_NEW` 서술을 대체한다. 규칙 8("커밋 직후 같은 요청에서 처리")과 규칙 24("차감 트랜잭션 뒤 ordering의 별도 트랜잭션")는 그대로다.
+- 버린 대안: `AFTER_COMMIT` listener 안의 `REQUIRES_NEW`. 커밋 콜백 시점에는 전환 트랜잭션의 connection이 반납되지 않아 요청 하나가 connection 2개를 사용한다. 동시 요청 수가 pool 크기 이상이면 모두 두 번째 connection을 기다리다 실패한다. listener 안의 예외는 로그로만 남는다. transaction manager가 없는 `inMemory` profile에서는 listener가 실행되지 않는다.
+- 차감의 잠금 실패(deadlock에서 진 쪽의 `CannotAcquireLockException`)는 낙관적 잠금 충돌과 같이 거절이다(규칙 27). 차감은 상품 ID 순서로 실행해 잠금 순서를 고정한다.
 
 ## 1. 요구사항 — 도메인 규칙(0층) + User Story
 
@@ -490,7 +496,7 @@ Feature: 장바구니 주문 전환
 - `sql/carts.sql`과 `cart-with-line.sql`은 `Cart`에 컬럼이 추가되는 항목(상태: 항목 3, version: 항목 22)의 같은 커밋에서 갱신한다.
 - 상품 ID는 시나리오와 테스트마다 고유한 값을 부여한다. 재고는 실행 사이에 공유되는 DB의 전역 상태이므로 상품 ID를 재사용하면 이전 실행의 재고가 결과를 바꾼다. 규칙 23(stock에 없는 상품: 항목 10)과 동시 차감(항목 24, 25)의 시드는 이 전제에 의존한다. `Cart`·`Product`에 `@Version`을 추가한 뒤 시드가 새 엔티티로 판정되는 문제도 고유 ID와 version을 함께 시드해 피한다. 상품 ID는 실행마다 새로 만들지 않고 시나리오·테스트마다 고정한 값이다. Driver는 재고를 시드하기 전에 그 상품의 행을 삭제하고 저장한다(이전 실행의 재고와 version이 남지 않는다). stock에 없는 상품(항목 10)은 Driver가 그 행의 삭제로 보장한다. 409 본문에 상품 ID가 들어가도 승인 파일은 실행마다 같다. `CartBuilder`와 Driver의 시드에 상품 ID를 지정하는 형태를 추가한다(기존 `withLine(단가, 수량)`은 상품 ID를 1부터 순서대로 부여한다). 항목 5가 처음 요구한다.
 - "주문은 생성되지 않는다"의 관찰은 프로덕션 포트에 조회 메서드를 추가하지 않고 테스트 쪽 `JdbcTemplate`으로 한다(`ensureNoCart` 선례). `orders` 테이블은 항목 3에서 생긴다. 테이블이 없으면 조회가 `BadSqlGrammarException`으로 실패하므로(0으로 읽히지 않는다) 이 Then을 처음 실행하는 항목 3의 Green이 최소 `Order` 엔티티(테이블 `orders`, 식별자와 장바구니 ID)를 도입한다. 항목 3·5·6·10·11에서 이 Then은 테이블이 있어 0으로 읽힌다. 전환 성공 경로가 주문을 만드는 항목 17 이후부터 거부 시나리오의 이 Then이 회귀를 탐지한다.
-- 6b·C2·C3 시나리오의 Driver는 차감 메서드를 직접 호출하지 않는다. 프로덕션과 같은 주문 생성 이벤트를 `TransactionTemplate` 트랜잭션 안에서 발행하고, 커밋 뒤 실제 listener가 실행된다. 그래서 차감 listener는 항목 13에서 `AFTER_COMMIT`으로 도입된다.
+- 6b·C2·C3 시나리오의 Driver는 차감 메서드를 직접 호출하지 않는다. 프로덕션과 같은 주문 생성 이벤트를 발행하고 실제 listener가 실행된다. 초판은 `TransactionTemplate` 트랜잭션 안에서 발행하고 `AFTER_COMMIT` listener가 받았다. 7단계에서 Controller가 커밋 뒤 발행하는 구조로 바꾸면서 Driver도 트랜잭션 없이 발행한다.
 - Gherkin 6b는 6a→6b와 결과가 같은 단계적(stair-step) 시나리오다. 6b를 항목 14에 두는 목적은 이벤트로 실행되는 차감 경로를 전환 구현(항목 17) 전에 Red로 유도하는 것이다.
 
 ### 첫 항목의 선택 근거
@@ -527,12 +533,13 @@ Feature: 장바구니 주문 전환
 | 27 | 라인 순서가 A(수량 2, 재고 10), B(수량 5, 재고 3)인 장바구니의 전환은 409로 거부된다 | 규칙 12의 "한 라인이라도". 예제 C5의 수치. DB의 라인 로드 순서는 보장되지 않는다. 순서가 B, A이면 첫 라인만 확인하는 구현이 Gherkin C5를 통과한다. in-memory 어댑터는 라인 순서(`List`)를 유지하므로 부족한 상품을 마지막 라인에 두어 결정적으로 탐지한다 | API 테스트(`inMemory` profile, docker 없음) |
 | 28 | 라인 순서가 A(수량 2, 재고 10), B(수량 2, 재고 1)인 주문의 차감은 거절되고 상품 A의 재고는 10, 상품 B의 재고는 1이다 | 규칙 16의 "어떤 상품도 차감하지 않는다". 예제 C3의 수치. 첫 거절에서 중단하고 앞 라인의 차감을 남기는 구현은 순서가 B, A이면 Gherkin C3를 통과한다. 차감 처리를 in-memory `ProductRepository`와 순서가 고정된 라인으로 직접 호출한다 | Spring 없는 단위(stock의 차감 처리 + in-memory 어댑터) |
 
-테스트용 listener(항목 17, 21)의 방식:
+테스트용 listener(항목 17, 21)의 방식 (7단계의 구조 변경 뒤 기준):
 
-- listener는 값을 읽거나 쓰고 기록만 한다. 단언은 테스트 메서드가 기록한 값으로 한다. `AFTER_COMMIT` listener 안의 예외는 로그로만 남는다.
-- 차감 listener보다 먼저 실행되도록 `@Order`로 순서를 고정한다.
-- 읽기(항목 17)와 쓰기(항목 21)는 `REQUIRES_NEW` 트랜잭션에서 한다.
-- 해당 테스트에서만 켠다. 다른 테스트와 Cucumber 시나리오에서는 아무 동작도 하지 않는다.
+- listener는 프로덕션 차감 listener와 같은 `OrderCreated` 이벤트를 `@EventListener`로 받고 `@Order(HIGHEST_PRECEDENCE)`로 먼저 실행된다.
+- listener는 값을 읽거나 쓰고 기록만 한다. 단언은 테스트 메서드가 한다.
+- 읽기(항목 17)와 쓰기(항목 21)는 `REQUIRES_NEW` 트랜잭션에서 한다. 이벤트가 전환 트랜잭션 안에서 발행되면 커밋되지 않은 주문을 읽지 못해 실패한다.
+- 한 번 실행한 뒤 스스로 꺼진다. nested `@TestConfiguration`의 bean이라 그 테스트 클래스의 context에만 있다.
+- 초판은 `@TransactionalEventListener(AFTER_COMMIT)`였다. 변경 경위는 `### 7. 적대적 리뷰`에 있다.
 
 동시성 테스트(항목 22, 23, 24, 25)의 방식:
 
@@ -603,6 +610,8 @@ Feature: 장바구니 주문 전환
 
 - [x] 29. [U] 차감이 잠금 실패(deadlock 등)로 실패하면 거절로 처리한다 (규칙 27) — Red 확인. `OrderCreatedStockListenerTest`(Spring 없음).
 - [x] 30. [U] 라인 순서와 무관하게 상품 ID 순서로 차감한다 (규칙 27의 deadlock 방지) — Red 확인. `StockDeductionTest`(Spring 없음).
+- [x] 31. [U] connection이 하나인 pool에서 전환 요청이 차감까지 끝난다 (요청 하나가 connection을 하나씩만 사용한다) — Red 확인. `CheckOutConnectionUsageTest`(`local` profile, pool 크기 1).
+- [x] 32. [U] in-memory 구현으로도 전환 요청이 재고를 차감하고 주문을 확정한다 (예제 6a→6b의 수치) — Red 확인. `CheckOutInMemoryApiTest`.
 
 ### Gherkin과의 중복 점검
 
@@ -893,6 +902,22 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - `Product`의 Test Data Builder는 만들지 않았다. 속성이 id와 재고 둘이라 생성자가 더 짧다.
 - `inMemory` profile의 API 테스트는 `CheckOutInMemoryApiTest`(항목 27)다.
 
+### 7. 적대적 리뷰 (2026-12-20)
+
+대상은 `3026341..637ccc2`의 diff다. `adversarial-reviewer`가 임시 테스트로 실패 시나리오 6건을 실행해 재현했다. 결과는 critical 2, major 2, minor 5다.
+
+- C1(수정): 라인 순서가 반대인 두 주문의 동시 차감은 deadlock이 되고, 진 쪽의 `CannotAcquireLockException`이 처리되지 않아 주문이 `CREATED`로 남았다. catch 대상을 `ConcurrencyFailureException`으로 넓히고 차감을 상품 ID 순서로 실행한다. 실패하는 테스트 둘(항목 29, 30)을 먼저 작성했다.
+- C2(수정, 사용자 결정): `AFTER_COMMIT` listener 안의 `REQUIRES_NEW`는 요청 하나가 connection 2개를 사용하게 한다. pool 크기 2에서 동시 요청 2건이 모두 `CREATED`로 끝났다(리뷰어 재현). 전환 커밋 뒤 Controller가 이벤트를 발행하는 구조로 바꿨다. pool 크기 1의 테스트(항목 31)를 먼저 작성했고 변경 전에는 `expected: "CONFIRMED" but was: "CREATED"`로 실패했다.
+- M1(수정): 차감 중 거절이 아닌 예외가 발생하면 응답이 201 + `CREATED`였다. 구조 변경 뒤에는 예외가 요청 밖으로 전파된다. 실행으로 관찰한 결과는 `## 배움 로그`에 있다. `CheckOutResponse`의 주석을 고쳤다.
+- M2(수정): `inMemory` profile에서 성공한 전환이 차감 없이 `CREATED`를 응답했다. 구조 변경 뒤에는 차감과 확정이 실행된다. 테스트(항목 32)를 먼저 작성했다.
+- 탐지 확인: 이벤트를 전환과 같은 트랜잭션 안에서 발행하도록 바꾸면(Controller 메서드에 `@Transactional`) 항목 17과 21의 테스트가 실패한다(주입 후 원복).
+- 구조 변경에 따른 정리: `StockDeduction`과 `OrderStockResultListener`의 `REQUIRES_NEW`를 제거했다. `CartCheckOut`은 이벤트를 발행하지 않고 반환한다. Driver는 `TransactionTemplate` 없이 이벤트를 발행한다.
+- minor(수정): `StockDeduction`의 주석에 "상품이 한 라인에만 있을 때"라는 전제를 적었다. Driver의 낡은 주석 두 곳을 고쳤다. `seedOrderFromCart`가 `CREATED`가 아닌 상태를 받으면 예외를 발생시킨다(이전에는 인자를 무시했다). 동시 전환 테스트의 예외 단언을 `OptimisticLockingFailureException`으로 고정했다.
+- minor(수용, 범위 밖): `Cart.addLine`과 `Product` 생성자는 수량 0 이하와 음수 재고를 받는다. 이 값을 넣을 HTTP 경로가 없다. 담기 기능과 재고 변경 기능의 plan에서 도메인 객체에 검증을 둔다.
+- 문제없다고 판정된 영역: BC import 규칙, `Cart`의 낙관적 잠금, 지정 id와 `@Version`의 저장, 낙관적 잠금 충돌의 409 handler(전역), nested `@TestConfiguration`의 격리, 테스트별 고정 상품 ID 대역.
+- 남은 공백: deadlock 자체를 재현하는 테스트는 없다(스레드 둘이 필요하다). 항목 29는 잠금 실패 예외를 거절로 바꾸는 분기를, 항목 30은 차감 순서를 단위 테스트로 검증한다. 차감은 성공했는데 주문 상태 변경이 실패하는 경우(재고는 줄고 주문은 `CREATED`)는 재시도가 없어 복구되지 않는다(`## 미확정` 2, 3).
+- BC 의존 점검: stock이 import하는 ordering 타입은 `OrderCreated`뿐이다. ordering이 import하는 stock 타입은 `StockAvailability`, `StockDeducted`, `StockDeductionRejected`뿐이다.
+
 ## 배움 로그
 
 - 2026-12-20, 항목 3: `sql/carts.sql`과 `cart-with-line.sql`을 갱신하지 않았다. 테스트 목록은 상태 컬럼 추가와 같은 커밋에서 갱신한다고 적었지만, 컬럼 기본값(`ACTIVE`) 때문에 상태 컬럼이 없는 insert가 그대로 동작한다. 규칙 변경 없음.
@@ -900,3 +925,4 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 2026-12-20, 항목 6: `@Enumerated(STRING)`은 MySQL에서 native enum 컬럼이 된다. `ddl-auto: update`는 enum 값 추가를 반영하지 않는다. 상태 필드는 `@JdbcTypeCode(SqlTypes.VARCHAR)`로 매핑한다. 규칙 변경 없음.
 - 2026-12-20, 항목 14 진행 중: 항목 6의 수정(`@JdbcTypeCode(SqlTypes.VARCHAR)`)은 문제를 해결하지 못했다. Hibernate는 VARCHAR로 매핑한 enum에도 허용 값 목록을 CHECK 제약으로 만든다(`orders_chk_1`). `ddl-auto: update`는 이 목록을 갱신하지 않아 `CONFIRMED`를 추가하자 `Check constraint 'orders_chk_1' is violated`가 발생했다. 이 예외는 커밋 후 listener 안에서 발생해 로그로만 남았고, 시나리오는 주문 상태 단언(`expected: "CONFIRMED" but was: "CREATED"`)으로 실패했다.
 - 결정(사용자, 2026-12-20): enum 필드는 `AttributeConverter`로 문자열 컬럼에 저장한다(`CartStatusConverter`, `OrderStatusConverter`). Hibernate가 생성하는 DDL을 파일로 출력해 `cart.status`와 `orders.status`가 `varchar(255)`이고 CHECK·enum 정의가 없음을 확인했다. 로컬 docker DB에는 `orders_chk_1` 삭제와 `cart.status`의 타입 변경을 1회 실행했다(사용자 승인). 규칙 변경 없음.
+- 2026-12-20, 7단계(`## 미확정` 2의 실행 확인): 주문 커밋 뒤 차감 전에 상품 행이 없어지면 `StockDeduction`이 `NoSuchElementException`을 발생시킨다. 구조 변경 뒤에는 이 예외가 요청 밖으로 전파된다(MockMvc에서는 `ServletException`, 서버에서는 500). 주문은 `CREATED`, 장바구니는 `ORDER_CREATED`로 남는다. 구조 변경 전에는 같은 상황에서 응답이 201 + `CREATED`였다(리뷰어 재현). 응답 형식과 재처리는 여전히 정하지 않았다.

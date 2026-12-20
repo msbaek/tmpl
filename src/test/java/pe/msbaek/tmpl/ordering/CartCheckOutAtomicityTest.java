@@ -17,8 +17,6 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import pe.msbaek.tmpl.stock.ProductRepository;
 
 /// The order and the cart status change of a check-out commit together or not at all (rule 3).
@@ -59,15 +57,12 @@ class CartCheckOutAtomicityTest {
     @Autowired
     ApplicationEventPublisher eventPublisher;
 
-    @Autowired
-    PlatformTransactionManager transactionManager;
-
     @Test
     @DisplayName("주문 저장이 실패하면 전환은 실패하고 장바구니는 ACTIVE, 이 장바구니의 주문은 없다")
     void keepsCartActiveWhenOrderSaveFails() {
         // Example 6a figures: quantity 2, stock 10.
         CheckOutApi api = new CheckOutApi(mockMvc, cartRepository, productRepository, jdbcTemplate,
-                orderRepository, eventPublisher, new TransactionTemplate(transactionManager));
+                orderRepository, eventPublisher);
         long cartId = api.seedCart(List.of(new CheckOutApi.SeedLine(PRODUCT, 2)), "ACTIVE");
         api.seedStock(PRODUCT, 10);
         failingOrderSave.failOnce();

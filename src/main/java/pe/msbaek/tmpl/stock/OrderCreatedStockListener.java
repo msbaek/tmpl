@@ -1,14 +1,14 @@
 package pe.msbaek.tmpl.stock;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 import pe.msbaek.tmpl.ordering.OrderCreated;
 
-/// Deducts the stock of a created order after the ordering transaction committed, and tells
-/// ordering the result. The deduction itself is the stock transaction in StockDeduction.
+/// Deducts the stock of a created order and tells ordering the result.
+/// The event is published after the ordering transaction has committed (CheckOutController),
+/// so this is a plain event listener. The deduction itself is the stock transaction in StockDeduction.
 ///
 /// This method has no transaction of its own: a conflict with a competing deduction fails at
 /// the commit of the stock transaction, and has to be caught outside of it.
@@ -23,7 +23,7 @@ public class OrderCreatedStockListener {
         this.eventPublisher = eventPublisher;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @EventListener
     public void onOrderCreated(OrderCreated event) {
         try {
             stockDeduction.deduct(event);

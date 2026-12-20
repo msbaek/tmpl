@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -56,7 +57,7 @@ class CartCheckOutConcurrencyTest {
         Throwable thrown = catchThrowable(() -> cartCheckOut.checkOut(cartId));
 
         assertThat(afterCartRead.executed()).as("competing conversion must have run (else the test is vacuous)").isTrue();
-        assertThat(thrown).as("request A must be rejected").isNotNull();
+        assertThat(thrown).as("request A must be rejected").isInstanceOf(OptimisticLockingFailureException.class);
         assertThat(api.orderCountOf(cartId)).isEqualTo(1);
         assertThat(api.cartStatusOf(cartId)).isEqualTo("ORDER_CREATED");
     }
@@ -160,6 +161,6 @@ class CartCheckOutConcurrencyTest {
 
     private CheckOutApi checkOutApi() {
         return new CheckOutApi(mockMvc, cartRepository, productRepository, jdbcTemplate,
-                orderRepository, eventPublisher, new TransactionTemplate(transactionManager));
+                orderRepository, eventPublisher);
     }
 }

@@ -68,7 +68,7 @@ class StockDeductionConflictTest {
     void cancelsOrderWhenDeductionConflictsWithCompetingDeduction() {
         // Example 6b figures: quantity 2, stock 10. The competing deduction also takes 2.
         CheckOutApi api = new CheckOutApi(mockMvc, cartRepository, productRepository, jdbcTemplate,
-                orderRepository, eventPublisher, new TransactionTemplate(transactionManager));
+                orderRepository, eventPublisher);
         long cartId = api.seedCart(List.of(new CheckOutApi.SeedLine(PRODUCT, 2)), "ORDER_CREATED");
         api.seedOrderFromCart(cartId, "CREATED");
         api.seedStock(PRODUCT, 10);

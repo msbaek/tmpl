@@ -5,8 +5,6 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import pe.msbaek.tmpl.stock.ProductRepository;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -29,11 +27,10 @@ public class CheckOutSteps {
 
     public CheckOutSteps(CartTotalSteps shared, MockMvc mockMvc, CartRepository cartRepository,
                          ProductRepository productRepository, JdbcTemplate jdbcTemplate,
-                         OrderRepository orderRepository, ApplicationEventPublisher eventPublisher,
-                         PlatformTransactionManager transactionManager) {
+                         OrderRepository orderRepository, ApplicationEventPublisher eventPublisher) {
         this.shared = shared;
         this.api = new CheckOutApi(mockMvc, cartRepository, productRepository, jdbcTemplate,
-                orderRepository, eventPublisher, new TransactionTemplate(transactionManager));
+                orderRepository, eventPublisher);
     }
 
     @Given("^((?:상품 [A-Z]를 \\d+개)(?:, 상품 [A-Z]를 \\d+개)*) 담은 장바구니가 (ACTIVE|ORDER_CREATED) 상태로 저장되어 있다$")

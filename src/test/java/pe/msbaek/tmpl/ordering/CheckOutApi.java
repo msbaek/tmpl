@@ -6,7 +6,6 @@ import pe.msbaek.tmpl.stock.Product;
 import pe.msbaek.tmpl.stock.ProductRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -21,9 +20,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /// Target Design: POST /carts/{cartId}/checkout without a body. Success is 201 with the order id and
 /// the order status at response time.
 ///
-/// Methods that need production types that do not exist yet (Order, Product, their repositories, the
-/// cart status) are skeletons that throw UnsupportedOperationException. The RGB item named in each
-/// message fills the body in its Red step.
+/// Seeds go through the repository ports. Observations the ports have no query for (the orders of a
+/// cart) are read through JDBC, so no query method is added to a production port for tests only.
 public class CheckOutApi {
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -47,16 +45,14 @@ public class CheckOutApi {
     private final JdbcTemplate jdbcTemplate;
     private final OrderRepository orderRepository;
     private final ApplicationEventPublisher eventPublisher;
-    private final TransactionTemplate transactionTemplate;
     /// Orders seeded by this driver, keyed by cart id (the scenario never reads them back through the port).
     private final Map<Long, Order> seededOrders = new java.util.HashMap<>();
 
     public CheckOutApi(MockMvc mockMvc, CartRepository cartRepository, ProductRepository productRepository,
                        JdbcTemplate jdbcTemplate, OrderRepository orderRepository,
-                       ApplicationEventPublisher eventPublisher, TransactionTemplate transactionTemplate) {
+                       ApplicationEventPublisher eventPublisher) {
         this.orderRepository = orderRepository;
         this.eventPublisher = eventPublisher;
-        this.transactionTemplate = transactionTemplate;
         this.mockMvc = mockMvc;
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
@@ -107,17 +103,21 @@ public class CheckOutApi {
         jdbcTemplate.update("delete from product where id = ?", productId);
     }
 
-    /// Saves an order copied from the lines of the cart, with the given status.
+    /// Saves an order copied from the lines of the cart. A new order is CREATED; no other status can be seeded.
     public void seedOrderFromCart(long cartId, String status) {
+        if (!"CREATED".equals(status)) {
+            throw new IllegalArgumentException("Only a CREATED order can be seeded, not " + status);
+        }
         Cart cart = cartRepository.findById(cartId).orElseThrow();
         seededOrders.put(cartId, orderRepository.save(Order.from(cart)));
     }
 
-    /// Publishes the order-created event inside a transaction. After the commit the production
-    /// deduction listener runs. The driver never calls the deduction method directly.
+    /// Publishes the order-created event the way the controller does: outside a transaction, after the
+    /// order was committed. The production deduction listener runs. The driver never calls the deduction
+    /// method directly.
     public void processStockDeduction(long cartId) {
         OrderCreated event = seededOrders.get(cartId).created();
-        transactionTemplate.executeWithoutResult(tx -> eventPublisher.publishEvent(event));
+        eventPublisher.publishEvent(event);
     }
 
     /// Requests the check-out of a cart. The id is a raw path segment so that "abc" can be sent.
@@ -141,7 +141,7 @@ public class CheckOutApi {
         return count == null ? 0 : count;
     }
 
-    /// Reads the status of the (single) order of a cart from the repository port.
+    /// Reads the status of the (single) order of a cart through JDBC (no query method on the production port).
     public String orderStatusOf(long cartId) {
         return jdbcTemplate.queryForObject("select status from orders where cart_id = ?", String.class, cartId);
     }
