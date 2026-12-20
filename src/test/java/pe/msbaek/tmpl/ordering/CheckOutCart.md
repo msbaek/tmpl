@@ -572,7 +572,7 @@ Feature: 장바구니 주문 전환
 
 주문과 이벤트로 실행되는 차감 (Driver가 이벤트를 발행)
 
-- [ ] 12. [U] 주문의 라인은 전환 시점 장바구니 라인의 (상품, 단가, 수량)과 같다 (규칙 5. 상품 A 수량 2, 단가 8,000) — Red 예상. 가정: `Order`는 항목 3의 최소 엔티티(식별자와 장바구니 ID)이고 라인이 없다. 새 구성 요소: `Order`의 라인과 그 매핑(`@ElementCollection`, 테이블 `order_line`), 장바구니 라인에서 사본을 만드는 생성. 테스트는 Spring 없이 실행한다. `Order`는 항목 3부터 엔티티이므로 매핑 없는 라인 필드는 `local` profile의 context 기동을 실패시킨다. 그래서 매핑을 이 항목에 둔다.
+- [x] 12. [U] 주문의 라인은 전환 시점 장바구니 라인의 (상품, 단가, 수량)과 같다 (규칙 5. 상품 A 수량 2, 단가 8,000) — Red 예상. 가정: `Order`는 항목 3의 최소 엔티티(식별자와 장바구니 ID)이고 라인이 없다. 새 구성 요소: `Order`의 라인과 그 매핑(`@ElementCollection`, 테이블 `order_line`), 장바구니 라인에서 사본을 만드는 생성. 테스트는 Spring 없이 실행한다. `Order`는 항목 3부터 엔티티이므로 매핑 없는 라인 필드는 `local` profile의 context 기동을 실패시킨다. 그래서 매핑을 이 항목에 둔다.
 - [ ] 13. [G] C2 — 차감 시점에 재고가 부족하면 차감을 거절하고 주문을 `CANCELLED`로 한다 — Red 예상. 가정: `OrderRepository`와 차감 listener가 없다. 새 구성 요소: `Order`의 저장과 조회(`OrderRepository` 포트와 JPA 어댑터와 Spring Data 인터페이스, in-memory 어댑터, 상태의 컬럼), 상태 `CREATED`·`CANCELLED`, 주문 생성 이벤트와 `AFTER_COMMIT` 차감 listener(차감과 주문 상태 변경은 각각 `REQUIRES_NEW` 트랜잭션이다. 커밋 직후에 `REQUIRED`로 호출하면 변경이 커밋되지 않는다. 거절 경로: 항목 9의 `Product` 차감 거절을 호출하고 주문을 `CANCELLED`로 한다. 재고 변경 없음), Driver의 주문 시드와 이벤트 발행. 이 항목이 Outline 2의 첫 블록을 해제한다.
 - [ ] 14. [G] 6b — 생성된 주문의 차감을 처리하면 재고가 차감되고 주문이 `CONFIRMED`가 된다 — Red 예상. 가정: 항목 13의 listener는 거절 경로만 가진다. 새 구성 요소: 차감 성공 경로(`Product` 차감 저장), `Order`의 `CONFIRMED` 전이. 이 항목이 Outline 2를 합친다.
 - [ ] 15. [U] 라인이 둘인 주문의 차감은 두 상품을 모두 라인 수량만큼 차감하고 주문을 `CONFIRMED`로 한다 (A 수량 2 재고 10 → 8은 예제 6b, B 수량 3 재고 3 → 0은 예제 C1의 수치다) — Red 예상. 가정: 항목 14의 Green이 첫 라인만 차감한다. 새 구성 요소 없음(라인 순회).
@@ -733,6 +733,14 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - C5의 `@pending`을 해제했다. 테스트 목록은 Red 예상이었지만 항목 5의 Green이 모든 라인을 순회해 프로덕션 변경 없이 통과했다(`## 배움 로그`).
 - 승인한 409 본문은 예제 7의 본문과 같다.
 - DB의 라인 로드 순서는 보장되지 않는다. 첫 라인만 확인하는 구현을 결정적으로 탐지하는 확인은 항목 27이 한다.
+
+### 4.12 주문 라인의 사본 (항목 12)
+
+- Red: `OrderTest.copiesLinesOfCart`. Spring 없이 `Order.from(cart)`의 라인이 장바구니 라인의 (상품, 단가, 수량)과 같은지 단언한다(규칙 5, 단가 8,000 × 수량 2). `Order.from`과 `OrderLine`이 없어 컴파일이 실패했다.
+- Green: `OrderLine`(embeddable record)과 `Order`의 라인(`@ElementCollection`, 테이블 `order_line`), 정적 팩토리 `Order.from(Cart)`를 추가했다. `Order`가 엔티티이므로 라인의 매핑을 이 항목에 두었다(critic 3차).
+- 전체 테스트(`local` profile 포함)가 통과해 context 기동을 확인했다. `order_line` 테이블이 생성됐다.
+- Blue: 정리할 대상이 없다.
+- 메인 세션이 직접 수행했다.
 
 ## 배움 로그
 
