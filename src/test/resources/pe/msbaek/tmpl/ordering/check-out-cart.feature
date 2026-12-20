@@ -87,7 +87,6 @@ Feature: 장바구니 주문 전환
       And 상품 A의 재고는 10개다
       And 상품 B의 재고는 3개다
 
-    @pending
     Scenario: 예제 C3. 차감 시점에 한 상품이라도 재고가 부족하면 어떤 상품도 차감하지 않는다
       Given 상품 A를 2개, 상품 B를 2개 담은 장바구니가 ORDER_CREATED 상태로 저장되어 있다
       And 이 장바구니의 라인으로 만든 주문이 CREATED 상태로 저장되어 있다

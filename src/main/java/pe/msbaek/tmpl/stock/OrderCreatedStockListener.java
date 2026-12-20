@@ -25,16 +25,27 @@ public class OrderCreatedStockListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onOrderCreated(OrderCreated event) {
-        try {
-            for (OrderCreated.Line line : event.lines()) {
-                Product product = productRepository.findById(line.productId()).orElseThrow();
-                product.deduct(line.quantity());
-                productRepository.save(product);
-            }
-            eventPublisher.publishEvent(new StockDeducted(event.orderId()));
-        } catch (InsufficientStockException e) {
+        // Every line is checked before any line is deducted, so a rejection leaves every stock unchanged.
+        if (anyLineIsShort(event)) {
             // Published inside this transaction; the ordering listener runs after it commits.
             eventPublisher.publishEvent(new StockDeductionRejected(event.orderId()));
+            return;
         }
+        for (OrderCreated.Line line : event.lines()) {
+            Product product = productRepository.findById(line.productId()).orElseThrow();
+            product.deduct(line.quantity());
+            productRepository.save(product);
+        }
+        eventPublisher.publishEvent(new StockDeducted(event.orderId()));
+    }
+
+    private boolean anyLineIsShort(OrderCreated event) {
+        for (OrderCreated.Line line : event.lines()) {
+            Product product = productRepository.findById(line.productId()).orElseThrow();
+            if (product.isShortFor(line.quantity())) {
+                return true;
+            }
+        }
+        return false;
     }
 }
