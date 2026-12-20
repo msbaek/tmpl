@@ -10,7 +10,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class CheckOutController {
 
+    private final CartRepository cartRepository;
+
+    public CheckOutController(CartRepository cartRepository) {
+        this.cartRepository = cartRepository;
+    }
+
     @PostMapping("/carts/{cartId}/checkout")
     public void checkOut(@PathVariable Long cartId) {
+        cartRepository.findById(cartId).orElseThrow(() -> new CartNotFoundException(cartId));
     }
 }
