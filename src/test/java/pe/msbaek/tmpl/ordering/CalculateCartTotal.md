@@ -889,17 +889,51 @@ Steps (`CartTotalSteps`):
 
 ### 8. 하드닝 게이트
 
-- 8단계는 제안만 하는 단계다. ② 구조 정리는 7단계의 M3 수정으로 사용자 결정에 따라 실행했다(2026-12-20).
-- ① CRAP·DRY 점검, ③ mutation, ④ Gherkin mutation은 실행하지 않았다. 제안만 했다.
+- 8단계는 제안만 하는 단계다. 사용자 결정으로 실행했다(2026-12-20). ② 구조 정리는 7단계의 M3 수정으로 먼저 실행했다.
+- 도구는 crap4java, dry4java, mutate4java의 jar와 플러그인의 `gherkin-mutate.py`를 직접 실행했다. 모든 실행에 `APPROVAL_TESTS_USE_REPORTER=QuietReporter`를 설정했다.
 
-| 단계 | 제안 또는 결과 |
+| 단계 | 명령 | 결과 |
+|---|---|---|
+| ① CRAP 점검 | `java -jar crap4java.jar` | 임계 8.0을 넘는 메서드 0건. 최고 3.0(`CartTotalController.rejectNegative`). `Cart.total`·`sumOfLines`는 2.0, 커버리지 100% |
+| ① DRY 점검 | `java -jar dry4java.jar src` | 중복 후보 4쌍. 정리하지 않았다(아래 표) |
+| ② 구조 정리 | `/system-wide-refactoring` | 계산을 `Cart.total`로 옮겼다(`5bcae98`, `cc7a00a`). ①이 새로 지목한 대상은 없다 |
+| ③ mutation | `java -jar mutate4java.jar src/main/java/pe/msbaek/tmpl/ordering/Cart.java --max-workers 1` | 도구 결과: 11건 중 2건 미커버(`@CollectionTable` 문자열), 9건 제거. 9건 모두 timeout 판정이어서 직접 다시 확인했다(아래) |
+| ④ Gherkin mutation | `python3 gherkin-mutate.py --since f8935e1` | 실행하지 못했다. baseline 단계에서 도구가 결과를 읽지 못한다(아래) |
+
+DRY 후보 4쌍과 정리하지 않은 이유:
+
+| 중복 쌍 | 이유 |
 |---|---|
-| ① CRAP·DRY 점검 | 제안. 대상은 `src/main/java/pe/msbaek/tmpl/ordering/`와 `web/GlobalExceptionHandler.java`다 |
-| ② 구조 정리 | 실행. `/system-wide-refactoring`으로 계산을 `Cart.total`로 옮겼다(`5bcae98`, `cc7a00a`) |
-| ③ mutation | 제안. 대상 파일은 `Cart.java` 1개다(금액 계산이 있는 파일). ② 이후에 실행한다 |
-| ④ Gherkin mutation | 제안. `.feature`의 값이 결과에 영향을 주는지 확인한다 |
+| `MemberRepositoryImpl` ↔ `CartRepositoryImpl` | aggregate마다 반복하는 어댑터 형태다(RP-3). 공통 상위 클래스로 묶으면 모방할 형태가 가려진다 |
+| `InMemoryMemberRepositoryTest` ↔ `InMemoryCartRepositoryTest` | 계약 테스트 하위 클래스의 고정 형태다 |
+| `CartTest`의 테스트 2개(라인 금액 overflow, 결제 금액 overflow) | 구조는 같다. 서로 다른 연산의 overflow를 검증한다 |
+| `CartTotalApiTest`의 테스트 2개 | 시드와 입력이 다른 검증이다 |
 
-- mutation 도구는 ApprovalTests를 실행한다. 실행할 때 `APPROVAL_TESTS_USE_REPORTER=QuietReporter`를 설정한다(배움 로그의 항목 11~13).
+③ mutation의 재확인:
+
+- mutate4java는 9건을 모두 90초 timeout으로 제거 판정했다. 기준 실행은 9초였다. timeout은 테스트가 mutant를 탐지했다는 증거가 아니다. worker 실행이 멈춘 원인은 확인하지 않았다.
+- 같은 9건을 `Cart.java`에 하나씩 직접 적용하고 전체 테스트 68건을 실행했다. 매번 원복하고 SHA-256으로 원복을 확인했다.
+
+| mutant | 결과 | 실패한 테스트 |
+|---|---|---|
+| 빈 장바구니 결과의 0을 1로(값 3개 각각) | 제거 | 각 2건(예제 4 시나리오, `CartTotalApiTest`) |
+| 남은 마일리지 계산의 `-`를 `+`로 | 제거 | 10건 |
+| 남은 마일리지 하한 0을 1로 | 제거 | 9건 |
+| `deductWithFloor`의 `-`를 `+`로 | 제거 | 10건 |
+| `deductWithFloor`의 하한 0을 1로 | 제거 | 7건 |
+| 합산 초기값 0을 1로 | 제거 | 13건 |
+| in-memory 어댑터용 생성자의 id를 null로 | 제거 | 6건 |
+
+- 생존한 mutant가 없어 테스트를 추가하지 않았다.
+- mutate4java가 `Cart.java` 끝에 추가한 `mutate4java-manifest` 주석은 되돌렸다. 이 실행이 만든 `worker-1-mysql-1` container와 `worker-1_default` network는 삭제했다.
+
+④ Gherkin mutation을 실행하지 못한 이유:
+
+- 도구는 `./gradlew test --tests <Runner> -Dcucumber.features=<feature>:<line>`을 실행하고 `build/test-results/test/TEST-<Runner FQCN>.xml`에서 시나리오 이름의 testcase를 찾는다.
+- Gradle 9.7.1은 Cucumber 결과를 `TEST-Examples-1.xml` 같은 파일에 `Example #1.1`이라는 이름으로 기록한다. 도구가 결과를 찾지 못해 baseline이 `error`로 끝난다.
+- 명령 자체는 동작한다. `-Dcucumber.features=...:16`으로 예제 P1 한 건만 실행되고 통과하는 것을 확인했다. 이를 위해 `build.gradle`이 `cucumber.*` 시스템 프로퍼티를 테스트 JVM에 전달한다.
+- 플러그인 도구의 문제다. tmpl에서 고치지 않았다(Phase 5).
+- `.feature`의 값이 결과에 영향을 주는지는 7단계와 ③의 주입 결과가 부분적으로 보여준다. 예제의 기대값 전체를 mutation으로 확인하지는 못했다.
 
 ## 배움 로그
 
