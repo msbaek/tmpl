@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Conflict","status":409,"detail":"재고가 부족한 상품이 있어 주문으로 전환할 수 없습니다","instance":"/carts/{cartId}/checkout"}

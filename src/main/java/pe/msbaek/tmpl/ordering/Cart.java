@@ -13,6 +13,7 @@ import jakarta.persistence.JoinColumn;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
+import pe.msbaek.tmpl.stock.StockAvailability;
 import org.hibernate.annotations.ColumnDefault;
 
 /// Aggregate root of the ordering context. The store assigns the id.
@@ -46,10 +47,15 @@ public class Cart {
         lines.add(new CartLine(productId, unitPrice, quantity));
     }
 
-    /// Rejects the check-out of a cart without lines.
-    public void checkOut() {
+    /// Rejects the check-out of a cart without lines, or of a cart with a line the stock does not cover.
+    public void checkOut(StockAvailability stockAvailability) {
         if (lines.isEmpty()) {
             throw new CheckOutRejectedException("라인이 없는 장바구니는 주문으로 전환할 수 없습니다");
+        }
+        for (CartLine line : lines) {
+            if (!stockAvailability.covers(line.productId(), line.quantity())) {
+                throw new CheckOutRejectedException("재고가 부족한 상품이 있어 주문으로 전환할 수 없습니다");
+            }
         }
     }
 

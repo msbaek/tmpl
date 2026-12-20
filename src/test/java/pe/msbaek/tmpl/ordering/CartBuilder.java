@@ -22,6 +22,12 @@ class CartBuilder {
         return this;
     }
 
+    /// A line for a given product, for scenarios that tie the cart to the stock of that product.
+    CartBuilder withProductLine(long productId, int quantity) {
+        lines.add(new CartLine(productId, 1000L, quantity));
+        return this;
+    }
+
     Cart build() {
         Cart cart = new Cart();
         for (CartLine line : lines) {

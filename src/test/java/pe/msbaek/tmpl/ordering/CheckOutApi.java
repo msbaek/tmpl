@@ -2,6 +2,8 @@ package pe.msbaek.tmpl.ordering;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import pe.msbaek.tmpl.stock.Product;
+import pe.msbaek.tmpl.stock.ProductRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -39,11 +41,14 @@ public class CheckOutApi {
 
     private final MockMvc mockMvc;
     private final CartRepository cartRepository;
+    private final ProductRepository productRepository;
     private final JdbcTemplate jdbcTemplate;
 
-    public CheckOutApi(MockMvc mockMvc, CartRepository cartRepository, JdbcTemplate jdbcTemplate) {
+    public CheckOutApi(MockMvc mockMvc, CartRepository cartRepository, ProductRepository productRepository,
+                       JdbcTemplate jdbcTemplate) {
         this.mockMvc = mockMvc;
         this.cartRepository = cartRepository;
+        this.productRepository = productRepository;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -62,12 +67,15 @@ public class CheckOutApi {
 
     /// Saves a cart with the given lines and status through the repository port and returns its id.
     public long seedCart(List<SeedLine> lines, String status) {
-        if (!lines.isEmpty() || !CartStatus.ACTIVE.name().equals(status)) {
-            throw new UnsupportedOperationException(
-                    "RGB item 5/6: CartBuilder line with a fixed product id, Cart status ORDER_CREATED seed");
+        if (!CartStatus.ACTIVE.name().equals(status)) {
+            throw new UnsupportedOperationException("RGB item 6: Cart status ORDER_CREATED seed");
         }
-        // An empty ACTIVE cart: the status is the default of a new cart (the scenario asserts it afterwards).
-        return cartRepository.save(CartBuilder.aCart().build()).getId();
+        // The status is the default of a new cart (the scenario asserts it afterwards).
+        CartBuilder builder = CartBuilder.aCart();
+        for (SeedLine line : lines) {
+            builder.withProductLine(line.productId(), line.quantity());
+        }
+        return cartRepository.save(builder.build()).getId();
     }
 
     /// Saves a cart with one line of the given unit price and quantity (scenario C6, a total calculation).
@@ -78,8 +86,10 @@ public class CheckOutApi {
 
     /// Replaces the stock of a product: deletes the product row first, then saves the given stock.
     public void seedStock(long productId, int stock) {
-        throw new UnsupportedOperationException(
-                "RGB item 5: Product and ProductRepository, delete the row and save the stock");
+        // Deleted through JDBC, like CartTotalApi.ensureNoCart: no scenario deletes a product, so the
+        // production port gets no delete method only for seeding.
+        jdbcTemplate.update("delete from product where id = ?", productId);
+        productRepository.save(new Product(productId, stock));
     }
 
     /// Saves an order copied from the lines of the cart, with the given status.
@@ -129,7 +139,6 @@ public class CheckOutApi {
 
     /// Reads the stock of a product from the repository port.
     public int stockOf(long productId) {
-        throw new UnsupportedOperationException(
-                "RGB item 5: ProductRepository, read the stock of the product");
+        return productRepository.findById(productId).orElseThrow().getStock();
     }
 }

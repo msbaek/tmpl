@@ -562,7 +562,7 @@ Feature: 장바구니 주문 전환
 - [x] 2. [G] 거부-1 — 저장되지 않은 장바구니는 404로 거부한다 — Red 예상. 가정: 직전 endpoint는 조회하지 않는다. 새 구성 요소: `CartRepository.findById` 호출(기존 포트), Driver의 `ensureNoCart`. 기존 `CartNotFoundException`·404 handler를 재사용한다.
 - [x] 3. [G] C4b — 빈 장바구니는 409로 거부한다 — Red 예상. 가정: endpoint가 장바구니를 조회만 하고 `Cart`에 상태가 없다. Then의 "장바구니는 ACTIVE 상태다"가 상태를 읽으므로 상태 읽기가 없어 Red가 성립한다. 새 구성 요소: `Cart`의 상태(필드와 컬럼, 값은 `ACTIVE`), 라인 없음 판정, 409 거부 예외와 handler, Driver의 빈 장바구니 시드와 상태 읽기, `sql/carts.sql`·`cart-with-line.sql`의 컬럼 갱신. "주문은 생성되지 않는다"는 테스트 쪽 `JdbcTemplate`이 `orders`를 읽는다. 테이블이 없으면 조회가 실패하므로 최소 `Order` 엔티티(테이블 `orders`, 식별자와 장바구니 ID)도 이 항목의 새 구성 요소다.
 - [x] 4. [U] 새 장바구니의 상태는 `ACTIVE`다 (규칙 25) — Green 예상. 가정: 항목 3의 Green이 상태 필드의 기본값을 `ACTIVE`로 둔다. 새 구성 요소 없음.
-- [ ] 5. [G] 예제 7 — 전환 시점에 재고가 부족하면 전환을 거부한다 — Red 예상. 가정: 항목 3의 endpoint는 빈 장바구니만 거부하고 재고를 조회하지 않는다. 새 구성 요소: stock의 `Product`, `ProductRepository` 포트와 JPA 어댑터와 Spring Data 인터페이스, in-memory 어댑터, Driver의 재고 시드와 읽기, stock이 수행하는 재고 확인(첫 라인의 `수량 > 재고`)과 ordering이 그 결과로 거부하는 409.
+- [x] 5. [G] 예제 7 — 전환 시점에 재고가 부족하면 전환을 거부한다 — Red 예상. 가정: 항목 3의 endpoint는 빈 장바구니만 거부하고 재고를 조회하지 않는다. 새 구성 요소: stock의 `Product`, `ProductRepository` 포트와 JPA 어댑터와 Spring Data 인터페이스, in-memory 어댑터, Driver의 재고 시드와 읽기, stock이 수행하는 재고 확인(첫 라인의 `수량 > 재고`)과 ordering이 그 결과로 거부하는 409.
 - [ ] 6. [G] C4a — 이미 `ORDER_CREATED`인 장바구니는 409로 거부한다 — Red 예상. 가정: `Cart`의 상태 값은 `ACTIVE` 하나뿐이다. 새 구성 요소: 상태 값 `ORDER_CREATED`, 조건 3 판정(상태가 `ACTIVE`가 아니면 거부), Driver의 상태 시드. 재고는 10이라 조건 2는 통과한다.
 - [ ] 7. [G] C6 — 전환된 장바구니의 합계 계산은 장바구니 상태를 변경하지 않는다 — Green 예상. 가정: `Cart.total`은 상태를 읽지 않고 변경하지 않는다. 새 구성 요소 없음. 항목 6의 상태 시드가 `ORDER_CREATED` 장바구니를 만든다. 테스트(와 `.feature`의 `@pending` 해제)만 커밋한다.
 - [ ] 8. [U] 재고 3에 수량 4는 재고 확인을 통과하지 못한다 (규칙 2의 조건 2에서 도출) — Green 예상. 가정: 항목 5의 stock 재고 확인이 `수량 > 재고`다. 새 구성 요소 없음. 수량 = 재고(통과)의 경계는 항목 20(C1)이 검증한다.
@@ -681,6 +681,16 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 공허하지 않은지 확인: 필드의 초기값을 제거하면 이 테스트가 실패한다(주입 후 원복).
 - 메인 세션이 직접 작성했다(테스트 하나, 프로덕션 변경 없음).
 
+### 4.5 예제 7 — 전환 시점의 재고 부족 (항목 5)
+
+- Red: 예제 7의 `@pending`을 해제하고 Driver의 라인 있는 장바구니 시드, 재고 시드와 읽기를 채웠다. 테스트 쪽이 `stock.Product(id, stock)`, `getStock()`, `ProductRepository`의 `save`·`findById`를 설계했다. stock 패키지가 없어 컴파일이 실패했다.
+- 재고 시드의 삭제는 테스트 쪽 JDBC(`delete from product where id = ?`)다. 어떤 시나리오도 상품을 삭제하지 않으므로 프로덕션 포트에 삭제 메서드를 추가하지 않았다(`ensureNoCart`와 같은 방식).
+- Green: stock BC를 추가했다. `Product`(테이블 `product`, id는 지정), `ProductRepository` 포트 + `ProductRepositoryImpl` + `ProductRepositoryJpa` + `InMemoryProductRepository`. 부족 판정은 `Product.isShortFor(수량)`이다(`수량 > 재고`).
+- BC 사이의 계약: `pe.msbaek.tmpl.stock.StockAvailability`의 `boolean covers(long productId, int quantity)`. 원시 타입만 주고받는다. ordering은 이 타입만 import하고 `Product`를 import하지 않는다. stock은 ordering을 import하지 않는다. 구현체는 `StockAvailabilityImpl`이다.
+- 둘 이상의 aggregate를 조율하는 위치: 전환 조건(규칙 2)의 판정은 `Cart.checkOut(StockAvailability)`에 있다. Controller는 조회와 `cart.checkOut` 호출만 한다.
+- Blue: 정리할 대상이 없다. 메인 세션이 diff로 판단했다.
+
 ## 배움 로그
 
 - 2026-12-20, 항목 3: `sql/carts.sql`과 `cart-with-line.sql`을 갱신하지 않았다. 테스트 목록은 상태 컬럼 추가와 같은 커밋에서 갱신한다고 적었지만, 컬럼 기본값(`ACTIVE`) 때문에 상태 컬럼이 없는 insert가 그대로 동작한다. 규칙 변경 없음.
+- 2026-12-20, 항목 5: 재고 확인이 모든 라인을 순회하는 루프로 구현됐다(첫 라인만 다루는 코드보다 단순하다). 테스트 목록은 항목 11(C5)을 Red 예상으로 적었지만 Green 예상이 된다. 규칙 변경 없음.

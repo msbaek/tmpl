@@ -1,6 +1,7 @@
 package pe.msbaek.tmpl.ordering;
 
 import org.springframework.web.bind.annotation.PathVariable;
+import pe.msbaek.tmpl.stock.StockAvailability;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -11,14 +12,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class CheckOutController {
 
     private final CartRepository cartRepository;
+    private final StockAvailability stockAvailability;
 
-    public CheckOutController(CartRepository cartRepository) {
+    public CheckOutController(CartRepository cartRepository, StockAvailability stockAvailability) {
         this.cartRepository = cartRepository;
+        this.stockAvailability = stockAvailability;
     }
 
     @PostMapping("/carts/{cartId}/checkout")
     public void checkOut(@PathVariable Long cartId) {
         Cart cart = cartRepository.findById(cartId).orElseThrow(() -> new CartNotFoundException(cartId));
-        cart.checkOut();
+        cart.checkOut(stockAvailability);
     }
 }
