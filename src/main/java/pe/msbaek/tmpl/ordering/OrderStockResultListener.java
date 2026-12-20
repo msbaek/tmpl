@@ -1,15 +1,16 @@
 package pe.msbaek.tmpl.ordering;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 import pe.msbaek.tmpl.stock.StockDeducted;
 import pe.msbaek.tmpl.stock.StockDeductionRejected;
 
-/// Confirms the order when stock has deducted its lines and cancels it when stock rejects the deduction. Runs in its own ordering transaction,
-/// after the stock transaction has committed (rule 24).
+/// Confirms the order when stock has deducted its lines and cancels it when stock rejected the deduction.
+/// Stock publishes the result after its transaction has ended, so each method runs in its own
+/// ordering transaction (rule 24). REQUIRES_NEW: the resources of the check-out transaction,
+/// which has already committed, are still bound to the thread.
 @Component
 public class OrderStockResultListener {
 
@@ -19,7 +20,7 @@ public class OrderStockResultListener {
         this.orderRepository = orderRepository;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @EventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onDeducted(StockDeducted event) {
         Order order = orderRepository.findById(event.orderId()).orElseThrow();
@@ -27,7 +28,7 @@ public class OrderStockResultListener {
         orderRepository.save(order);
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @EventListener
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onRejected(StockDeductionRejected event) {
         Order order = orderRepository.findById(event.orderId()).orElseThrow();

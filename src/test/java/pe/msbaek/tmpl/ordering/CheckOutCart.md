@@ -591,7 +591,7 @@ Feature: 장바구니 주문 전환
 - [x] 22. [U] 요청 A가 장바구니를 읽은 직후 경쟁 전환이 먼저 커밋되면 A는 거부되고 이 장바구니의 주문은 하나다 (규칙 26, 18, 3) — Red 예상. 가정: `Cart`에 version이 없다. 새 구성 요소: `Cart`의 낙관적 잠금 version과 컬럼, `sql/carts.sql`·`cart-with-line.sql`의 version 값 갱신(고유 ID와 version을 함께 시드), `CartRepository` decorator 훅.
 - [x] 23. [U] 같은 훅에서 HTTP 요청은 409로 응답하고 이 장바구니의 주문은 하나다 (규칙 26, 21) — Red 예상. 가정: 항목 22의 Green은 충돌 예외를 그대로 전파한다. 새 구성 요소: 낙관적 잠금 충돌의 409 handler.
 - [x] 24. [U] 같은 상품을 읽은 트랜잭션 둘 중 나중에 커밋하는 차감은 충돌로 실패한다 (규칙 27, 19) — Red 예상. 가정: `Product`에 version이 없다. 새 구성 요소: `Product`의 낙관적 잠금 version과 컬럼. 단언은 "나중 커밋의 실패"다. 재고 10 → 8은 잠금이 없어도 같은 값이라 판별하지 못한다.
-- [ ] 25. [U] 차감 처리 중 재고 충돌이 발생하면 그 주문은 `CANCELLED`이고 장바구니는 `ORDER_CREATED`를 유지한다 (규칙 27, 17. 재고는 경쟁 처리의 결과 8) — Red 예상. 가정: 항목 16의 listener가 충돌 예외를 처리하지 않아 주문이 `CREATED`로 남는다. 새 구성 요소: 충돌을 거절과 같이 처리(재고 변경 없음, 주문 `CANCELLED`), `ProductRepository` decorator 훅. 재고 수치는 잠금 유무를 판별하지 못한다.
+- [x] 25. [U] 차감 처리 중 재고 충돌이 발생하면 그 주문은 `CANCELLED`이고 장바구니는 `ORDER_CREATED`를 유지한다 (규칙 27, 17. 재고는 경쟁 처리의 결과 8) — Red 예상. 가정: 항목 16의 listener가 충돌 예외를 처리하지 않아 주문이 `CREATED`로 남는다. 새 구성 요소: 충돌을 거절과 같이 처리(재고 변경 없음, 주문 `CANCELLED`), `ProductRepository` decorator 훅. 재고 수치는 잠금 유무를 판별하지 못한다.
 
 원자성 확인 (실패 주입, 실제 DB)
 
@@ -838,6 +838,15 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 판별 단언은 "나중 커밋의 실패"다. 재고 10 → 8은 잠금이 없어도 같은 값이다(A가 B의 결과를 같은 값으로 덮어쓴다).
 - Green: `Product`에 `@Version` 필드를 추가했다. 컬럼 기본값 0으로 기존 행을 읽는다.
 - Blue: 정리할 대상이 없다. 메인 세션이 직접 수행했다.
+
+### 4.25 차감 중 재고 충돌 (항목 25)
+
+- Red: `StockDeductionConflictTest`(`local` profile, 스레드 없음). 포트 `ProductRepository`의 테스트용 decorator `AfterProductReadHook`이 차감 처리의 첫 `findById` 직후에 경쟁 차감(수량 2)을 `REQUIRES_NEW`로 커밋한다. 실패 메시지는 `expected: "CANCELLED" but was: "CREATED"`다(충돌 예외가 커밋 후 listener에서 로그로만 남았다).
+- 판별 단언은 "그 주문의 `CANCELLED`"다. 재고 8은 경쟁 차감의 결과만 반영한 값이고 잠금 유무를 판별하지 못한다.
+- Green: stock 트랜잭션을 `StockDeduction.deduct`(`REQUIRES_NEW`인 별도 bean)로 분리했다. `OrderCreatedStockListener`는 트랜잭션 없이 `StockDeduction`을 호출하고, `InsufficientStockException`과 `OptimisticLockingFailureException`을 모두 거절로 처리해 `StockDeductionRejected`를 발행한다. 충돌은 stock 트랜잭션의 커밋에서 발생하므로 그 바깥에서만 받을 수 있다.
+- 결과 이벤트가 stock 트랜잭션 밖에서 발행되므로 `OrderStockResultListener`를 `@TransactionalEventListener`에서 `@EventListener`로 바꿨다. 각 메서드는 ordering의 `REQUIRES_NEW` 트랜잭션이다(규칙 24는 유지된다).
+- `StockDeduction`은 모든 라인을 확인한 뒤 차감하는 순서를 유지한다. 롤백이 없는 in-memory 어댑터에서도 거절이 재고를 변경하지 않는다(항목 28이 확인한다).
+- Blue: `OrderStockResultListener`의 클래스 주석을 고쳤다. 메인 세션이 직접 수행했다.
 
 ## 배움 로그
 
