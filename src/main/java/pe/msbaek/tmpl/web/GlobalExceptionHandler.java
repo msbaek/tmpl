@@ -1,5 +1,6 @@
 package pe.msbaek.tmpl.web;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -39,5 +40,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(CheckOutRejectedException.class)
     public ProblemDetail conflict(CheckOutRejectedException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    /// An optimistic lock conflict: another request changed the same data first.
+    /// The exception message names the entity and its id, so it is not passed to the client.
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ProblemDetail conflict(OptimisticLockingFailureException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "다른 요청이 같은 데이터를 먼저 변경했습니다");
     }
 }

@@ -32,12 +32,14 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 /// Test list
 /// - [x] (item 22) request A reads the cart, a competing conversion commits first: A is rejected,
 ///       the cart has one order, the cart is ORDER_CREATED
+/// - [x] (item 23) the same interleaving through HTTP: the response is 409, the cart has one order
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 class CartCheckOutConcurrencyTest {
 
     private static final long COMPETING_CONVERSION_PRODUCT = 330_001L;
+    private static final long COMPETING_CONVERSION_HTTP_PRODUCT = 330_011L;
 
     @Test
     @DisplayName("요청 A가 장바구니를 읽은 직후 경쟁 전환이 먼저 커밋되면 A는 거부되고 이 장바구니의 주문은 하나다")
@@ -57,6 +59,25 @@ class CartCheckOutConcurrencyTest {
         assertThat(thrown).as("request A must be rejected").isNotNull();
         assertThat(api.orderCountOf(cartId)).isEqualTo(1);
         assertThat(api.cartStatusOf(cartId)).isEqualTo("ORDER_CREATED");
+    }
+
+    @Test
+    @DisplayName("같은 경쟁 상황의 HTTP 요청은 409로 응답하고 이 장바구니의 주문은 하나다")
+    void respondsConflictWhenCartWasConvertedByCompetitorAfterRead() throws Exception {
+        CheckOutApi api = checkOutApi();
+        long cartId = api.seedCart(List.of(new CheckOutApi.SeedLine(COMPETING_CONVERSION_HTTP_PRODUCT, 2)), "ACTIVE");
+        api.seedStock(COMPETING_CONVERSION_HTTP_PRODUCT, 10);
+        afterCartRead.runOnce(() -> new TransactionTemplate(transactionManager,
+                new org.springframework.transaction.support.DefaultTransactionDefinition(
+                        TransactionDefinition.PROPAGATION_REQUIRES_NEW))
+                .executeWithoutResult(status -> cartCheckOut.checkOut(cartId)));
+
+        // Only the status code and the number of orders are asserted; the body is not fixed (the example is not confirmed).
+        CartTotalApi.ApiResponse response = api.checkOut(String.valueOf(cartId));
+
+        assertThat(afterCartRead.executed()).as("competing conversion must have run (else the test is vacuous)").isTrue();
+        assertThat(response.status()).isEqualTo(409);
+        assertThat(api.orderCountOf(cartId)).isEqualTo(1);
     }
 
     /// Registered only for this class (a nested @TestConfiguration is not component-scanned).
