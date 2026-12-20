@@ -581,7 +581,7 @@ Feature: 장바구니 주문 전환
 전환 성공 (ordering 트랜잭션)
 
 - [x] 17. [U] 전환 직후의 중간 상태 — 별도 트랜잭션에서 읽은 값이 주문 `CREATED`, 장바구니 `ORDER_CREATED`, 상품 A 재고 10이다 (예제 6a, 규칙 7·8·3) — Red 예상. 가정: 전환 endpoint는 거부만 한다. 새 구성 요소: `Cart`의 `ACTIVE` → `ORDER_CREATED` 전이, 항목 12의 `Order` 생성 호출, 전환 처리(주문 저장 + 상태 전이 + 커밋 + 이벤트 발행), endpoint의 성공 경로 연결(응답은 201). 테스트용 listener가 `AFTER_COMMIT`에서 차감 listener보다 먼저(`@Order`) `REQUIRES_NEW`로 값을 읽어 기록하고, 테스트 메서드가 기록한 값을 단언한다.
-- [ ] 18. [G] 6a→6b — 전환 요청 하나에서 주문 생성과 재고 차감이 이어진다 — Red 예상. 가정: 항목 17의 응답은 201뿐이고 본문이 없다. 새 구성 요소: 차감 listener가 끝난 뒤의 주문 재조회와 응답 본문(주문 상태. 주문 식별자는 항목 19가 요구한다), Controller 메서드 전체의 트랜잭션 제거(트랜잭션 경계 결정 지점), Driver의 응답 읽기. 이 항목이 Outline 1의 첫 블록을 해제한다. 6b와 결과가 같은 단계적 시나리오다.
+- [x] 18. [G] 6a→6b — 전환 요청 하나에서 주문 생성과 재고 차감이 이어진다 — Red 예상. 가정: 항목 17의 응답은 201뿐이고 본문이 없다. 새 구성 요소: 차감 listener가 끝난 뒤의 주문 재조회와 응답 본문(주문 상태. 주문 식별자는 항목 19가 요구한다), Controller 메서드 전체의 트랜잭션 제거(트랜잭션 경계 결정 지점), Driver의 응답 읽기. 이 항목이 Outline 1의 첫 블록을 해제한다. 6b와 결과가 같은 단계적 시나리오다.
 - [ ] 19. [U] 전환 성공 응답은 201이고 본문은 주문 식별자를 가진다 (규칙 20, raw body 승인) — Red 예상. 가정: 항목 18의 Green이 주문 상태만 응답한다. 새 구성 요소: 응답의 주문 식별자.
 - [ ] 20. [G] C1 — 요청 수량이 재고와 같으면 전환하고 차감 후 재고는 0이다 — Green 예상. 가정: 항목 5·18의 Green이 `수량 > 재고`로 판정하고 차감은 `재고 − 수량`이다. 새 구성 요소 없음. 이 항목이 Outline 1을 합친다. 테스트만 커밋한다.
 - [ ] 21. [U] 주문 커밋 뒤 차감 전에 재고가 1로 줄면 응답은 201이고 본문의 주문 상태는 `CANCELLED`, 장바구니는 `ORDER_CREATED`, 재고는 1이다 (예제 C2의 수치, 규칙 20·16·17) — Green 예상. 가정: 항목 18의 Green이 응답의 주문 상태를 재조회한 값으로 채운다(`CONFIRMED`로 고정하지 않는다). 새 구성 요소 없음. 테스트용 listener(재고를 `REQUIRES_NEW`에서 1로 줄인다)만 필요하다. 응답 상태가 고정이면 Red다.
@@ -786,6 +786,15 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 탐지 확인: 프로덕션 차감 listener를 `BEFORE_COMMIT`으로 바꾸면 이 테스트가 `expected: 10 but was: 8`로 실패한다(주입 후 원복).
 - 이 시점의 트랜잭션은 Controller 메서드 전체다. 응답에 차감 결과를 넣는 항목 18이 경계를 다시 정한다.
 - Blue: `CheckOutController`의 import 순서를 정렬했다. 메인 세션이 Green을 직접 수행하고 diff로 판단했다.
+
+### 4.18 예제 6a→6b — 전환 요청 하나의 성공 (항목 18)
+
+- Red: Outline 1의 6a→6b 블록에서 `@pending`을 해제했다. 실패 메시지는 "[field status] Expecting actual not to be null"이다(응답에 본문이 없다).
+- Green: 응답 본문 `CheckOutResponse(status)`를 추가했다. 값은 차감 listener가 끝난 뒤 주문을 다시 조회한 상태다.
+- 트랜잭션 경계의 결정: 전환의 ordering 트랜잭션을 `CartCheckOut.checkOut(cartId)`(`@Transactional`인 별도 bean)로 옮겼다. Controller 메서드는 트랜잭션이 아니다. 응답이 차감 뒤의 주문 상태를 담으려면 ordering 트랜잭션이 응답을 만들기 전에 끝나야 한다.
+- 버린 대안: Controller 안의 `TransactionTemplate`. `inMemory` profile에는 transaction manager가 없어 `TransactionTemplate` bean을 주입할 수 없다. `@Transactional`은 그 profile에서 적용되지 않을 뿐 기동을 막지 않는다.
+- 한 요청의 트랜잭션은 셋이다: ordering(`CartCheckOut`) → stock(`OrderCreatedStockListener`) → ordering(`OrderStockResultListener`).
+- Blue: 정리할 대상이 없다. 메인 세션이 직접 수행하고 diff로 판단했다.
 
 ## 배움 로그
 
