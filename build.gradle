@@ -39,7 +39,13 @@ dependencies {
 }
 
 tasks.named('test') {
-	useJUnitPlatform()
+	// -PwithoutSuites leaves out the Cucumber suite (RunCartCucumberTest), which needs docker MySQL.
+	// Gradle's --tests filter cannot exclude Cucumber scenarios, so the suite engine is excluded instead.
+	useJUnitPlatform {
+		if (providers.gradleProperty('withoutSuites').present) {
+			excludeEngines 'junit-platform-suite'
+		}
+	}
 	testLogging {
 		showStandardStreams = true
 	}
