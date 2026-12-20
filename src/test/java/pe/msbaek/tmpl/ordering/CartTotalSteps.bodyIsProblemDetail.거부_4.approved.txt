@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Bad Request","status":400,"detail":"마일리지는 0 이상이어야 합니다: mileage=-1","instance":"/carts/{cartId}/total"}

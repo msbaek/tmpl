@@ -352,7 +352,7 @@ property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 - [x] 12. [G] 거부-2 — 숫자가 아닌 식별자는 400으로 거부한다 — Green 예상(Spring 기본 동작)
 - [x] 13. [G] 거부-1 — 저장되지 않은 장바구니는 404로 거부한다 — Red 예상
 - [x] 14. [G] 거부-3 — 음수 쿠폰은 400으로 거부한다 — Red 예상
-- [ ] 15. [G] 거부-4 — 음수 마일리지는 400으로 거부한다 — Red 예상
+- [x] 15. [G] 거부-4 — 음수 마일리지는 400으로 거부한다 — Red 예상
 - [ ] 16. [G] 거부-5 — 숫자가 아닌 쿠폰은 400으로 거부한다 — Green 예상(Spring 기본 동작)
 - [ ] 17. [U] 정수가 아닌 쿠폰·마일리지의 입력 변형(1.5, 1.5, abc)은 400으로 거부한다 — Green 예상(Spring 기본 동작)
 
@@ -616,6 +616,18 @@ Blue의 결정:
 Blue의 결정:
 
 - 변경 없음. 메인 세션이 diff를 검토했다. 음수 마일리지 검증이 추가되는 항목 15 뒤에 예외와 handler의 중복을 함께 정리한다.
+
+### 4.15 거부-4 — 음수 마일리지 400
+
+- Red: 오케스트레이터가 `@pending`을 해제했다. 실패 메시지는 `expected: 400 but was: 200`이다.
+- Green: `NegativeMileageException`을 추가하고 항목 14의 구조(Controller 조건 검사, 예외, 400 handler)를 마일리지에 그대로 반복했다. 승인 파일은 `CartTotalSteps.bodyIsProblemDetail.거부_4.approved.txt`이다.
+- 남긴 중복: 예외 클래스 둘, handler 둘, 조건문 둘이다. Blue가 정리한다.
+
+Blue의 결정:
+
+- `NegativeCouponException`과 `NegativeMileageException`을 `NegativeAmountException` 하나로 합쳤다. 쿠폰·마일리지 팩토리 메서드가 각자의 메시지를 만든다.
+- `GlobalExceptionHandler`의 400 handler 둘을 하나로 합쳤다. Controller의 조건문 둘은 `rejectNegative`로 묶었다.
+- 근거: 같은 `ordering` 패키지 안의 중복 제거이고 규칙 11이 쿠폰·마일리지를 한 규칙으로 다룬다. 승인 파일 둘이 응답 본문을 고정한다.
 
 ## 배움 로그
 
