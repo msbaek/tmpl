@@ -353,7 +353,7 @@ property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 - [x] 13. [G] 거부-1 — 저장되지 않은 장바구니는 404로 거부한다 — Red 예상
 - [x] 14. [G] 거부-3 — 음수 쿠폰은 400으로 거부한다 — Red 예상
 - [x] 15. [G] 거부-4 — 음수 마일리지는 400으로 거부한다 — Red 예상
-- [ ] 16. [G] 거부-5 — 숫자가 아닌 쿠폰은 400으로 거부한다 — Green 예상(Spring 기본 동작)
+- [x] 16. [G] 거부-5 — 숫자가 아닌 쿠폰은 400으로 거부한다 — Green 예상(Spring 기본 동작)
 - [ ] 17. [U] 정수가 아닌 쿠폰·마일리지의 입력 변형(1.5, 1.5, abc)은 400으로 거부한다 — Green 예상(Spring 기본 동작)
 
 ### Gherkin과의 중복 점검
@@ -628,6 +628,12 @@ Blue의 결정:
 - `NegativeCouponException`과 `NegativeMileageException`을 `NegativeAmountException` 하나로 합쳤다. 쿠폰·마일리지 팩토리 메서드가 각자의 메시지를 만든다.
 - `GlobalExceptionHandler`의 400 handler 둘을 하나로 합쳤다. Controller의 조건문 둘은 `rejectNegative`로 묶었다.
 - 근거: 같은 `ordering` 패키지 안의 중복 제거이고 규칙 11이 쿠폰·마일리지를 한 규칙으로 다룬다. 승인 파일 둘이 응답 본문을 고정한다.
+
+### 4.16 거부-5 — 숫자가 아닌 쿠폰 400 (Green 예상)
+
+- 메인 세션이 거부-5 블록의 `@pending`을 해제했다. 프로덕션 코드 변경은 없다. Spring Boot의 ProblemDetail advice가 400을 응답한다. 예상(Green 예상)과 같다.
+- 응답 본문을 승인했다: `CartTotalSteps.bodyIsProblemDetail.거부_5.approved.txt`. 거부-2와 같은 형식이다.
+- 거부 Outline의 마지막 블록이므로 Examples를 한 표로 합쳤다. `.feature`에 `@pending`이 남아 있지 않다.
 
 ## 배움 로그
 
