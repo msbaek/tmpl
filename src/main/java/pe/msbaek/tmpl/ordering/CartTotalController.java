@@ -38,8 +38,12 @@ public class CartTotalController {
                                    @RequestParam(defaultValue = "0") long mileage) {
         rejectNegative(coupon, mileage);
         Cart cart = cartRepository.findById(cartId).orElseThrow(() -> new CartNotFoundException(cartId));
+        return CartTotalResponse.from(totalOf(cart, coupon, mileage));
+    }
+
+    private CartTotal totalOf(Cart cart, long coupon, long mileage) {
         if (cart.getLines().isEmpty()) {
-            return new CartTotalResponse(0, 0, 0);
+            return new CartTotal(0, 0, 0);
         }
 
         long itemsTotal = sumOfLines(cart);
@@ -55,7 +59,7 @@ public class CartTotalController {
         // mileage beyond the shipping fee is not used.
         long shippingFeeBalance = deductWithFloor(SHIPPING_FEE, leftoverMileage);
 
-        return new CartTotalResponse(itemsTotal, shippingFeeBalance, itemsBalance + shippingFeeBalance);
+        return new CartTotal(itemsTotal, shippingFeeBalance, itemsBalance + shippingFeeBalance);
     }
 
     // Runs before the cart lookup, so a negative coupon or mileage is rejected before any calculation.
@@ -82,5 +86,9 @@ public class CartTotalController {
 
     /// shippingFee is what the customer pays after mileage; paymentAmount is the final amount to pay.
     public record CartTotalResponse(long itemsTotal, long shippingFee, long paymentAmount) {
+
+        static CartTotalResponse from(CartTotal total) {
+            return new CartTotalResponse(total.itemsTotal(), total.shippingFee(), total.paymentAmount());
+        }
     }
 }
