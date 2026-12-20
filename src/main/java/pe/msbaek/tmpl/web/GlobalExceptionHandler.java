@@ -5,6 +5,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pe.msbaek.tmpl.member.MemberNotFoundException;
+import pe.msbaek.tmpl.ordering.CartNotFoundException;
 
 /// Error handling is separated from controllers from the start: one place per status,
 /// instead of @ExceptionHandler methods scattered across controllers as they multiply.
@@ -20,6 +21,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MemberNotFoundException.class)
     public ProblemDetail notFound(MemberNotFoundException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(CartNotFoundException.class)
+    public ProblemDetail notFound(CartNotFoundException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 }

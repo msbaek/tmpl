@@ -350,7 +350,7 @@ property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 - [x] 11. [U] 쿠폰 0·마일리지 0을 명시한 요청은 생략한 요청과 같은 결과다 (기대값 예제 P2) — Green 예상
 
 - [x] 12. [G] 거부-2 — 숫자가 아닌 식별자는 400으로 거부한다 — Green 예상(Spring 기본 동작)
-- [ ] 13. [G] 거부-1 — 저장되지 않은 장바구니는 404로 거부한다 — Red 예상
+- [x] 13. [G] 거부-1 — 저장되지 않은 장바구니는 404로 거부한다 — Red 예상
 - [ ] 14. [G] 거부-3 — 음수 쿠폰은 400으로 거부한다 — Red 예상
 - [ ] 15. [G] 거부-4 — 음수 마일리지는 400으로 거부한다 — Red 예상
 - [ ] 16. [G] 거부-5 — 숫자가 아닌 쿠폰은 400으로 거부한다 — Green 예상(Spring 기본 동작)
@@ -589,6 +589,22 @@ Blue의 결정:
 - 응답 본문을 승인했다: `CartTotalSteps.bodyIsProblemDetail.거부_2.approved.txt`. 본문은 `member` 샘플의 400과 같은 형식이다.
 - 승인 Step이 처음 실행됐고 `Could not find Junit/TestNg TestCase`로 실패했다. 승인 파일의 이름과 위치를 직접 지정하는 namer(`NamerWrapper`)로 변경했다. 상세는 배움 로그에 있다.
 
+### 4.13 거부-1 — 저장되지 않은 장바구니 404 (Red)
+
+- `CartTotalApi.ensureNoCart`는 `JdbcTemplate`으로 id 999의 `cart_line` 행, `cart` 행 순서로 삭제한다. 프로덕션 포트에 삭제 메서드를 만들지 않는다(호출자가 없는 API이고, `@Sql` 시드와 같은 수준의 테스트 인프라다).
+- Driver 생성자에 `JdbcTemplate`을 추가했고 `CartTotalSteps`, `CartTotalApiTest`의 생성 코드를 맞췄다. 시나리오의 `@pending`을 해제했다.
+- 실패 메시지: `ServletException: Request processing failed: java.util.NoSuchElementException: No value present`. Controller의 `orElseThrow()` 예외가 처리되지 않아 404 단언 전에 실패했다. 의도한 이유다.
+
+### 4.13 거부-1 Green
+
+- `ordering`에 `CartNotFoundException`을 추가했다(`member`의 `MemberNotFoundException`과 같은 형태). Controller의 `orElseThrow`가 이 예외를 던진다.
+- `web/GlobalExceptionHandler`에 404 `ProblemDetail` 처리를 추가했다. 승인한 본문은 `CartTotalSteps.bodyIsProblemDetail.거부_1.approved.txt`이고 `member`의 404 본문과 구조가 같다.
+- 실패 주입: Controller의 `findById` 호출을 임시로 제거하자 이 시나리오가 실패했다. 원복했다. Walking Skeleton 절의 검증 공백("`findById` 호출을 삭제해도 전체 통과")은 닫혔다.
+
+Blue의 결정:
+
+- 변경 없음. Green은 `member` 샘플과 같은 형태의 예외와 handler를 추가했다. 메인 세션이 diff를 검토해 변경 없음으로 판정했다.
+
 ## 배움 로그
 
 - Cucumber Step의 수치 단언은 응답 본문에 필드가 추가돼도 통과한다. 실패 주입에서 raw body 승인 테스트만 실패했다. 그래서 직렬화 포맷은 raw body 승인 테스트가 커버한다.
@@ -596,3 +612,4 @@ Blue의 결정:
 - 항목 2: `ddl-auto: update`는 엔티티에서 제거한 제약을 DB에서 삭제하지 않는다. Green 실행 중 생성된 `cart_line`의 `(cart_id, product_id)` 유니크 제약이 로컬 docker MySQL에 남아 있다. 새로 만든 DB에는 이 제약이 없다. 테스트는 라인마다 다른 상품 ID를 사용하므로 두 상태에서 결과가 같다.
 - 항목 4·5: 항목 4 커밋(`f4b6b2c`)에서 메인 세션의 문서 편집 스크립트가 §3 머리말 문장 안의 `## 배움 로그` 문자열을 절 제목으로 오인했다. `### 4.4` 절이 그 문장 중간에 삽입된 채 커밋됐다. 항목 5 커밋에서 제자리로 옮겼다. 이후 문서 편집은 라인 시작의 제목만 기준으로 한다.
 - 항목 12: 플러그인 `web-app-acceptance.md`의 Step 내 승인 방식(`new Options().forFile().withAdditionalInformation(key)`)은 cucumber-junit-platform-engine 7.20.1 + ApprovalTests 24.17.0에서 동작하지 않는다. ApprovalTests의 기본 namer가 stack에서 `@Test` 메서드를 찾는데 Cucumber step에는 없다. `withAdditionalInformation`과 `withBaseName`은 모두 기본 namer를 먼저 만든다. `forFile().withNamer(new NamerWrapper(이름, 디렉터리))`로 namer를 직접 지정하면 동작한다. E-1에서는 모든 시나리오가 `@pending`이어서 이 Step이 실행되지 않았고 dry-run은 step 매칭만 확인한다. 플러그인 정본에 반영할 차이다(Phase 5).
+- 항목 11~13: ApprovalTests는 승인이 실패하면 diff 도구를 실행한다. 이 기기에서는 `idea diff <received> <approved>` 프로세스가 실행되고 종료되지 않으며 각각 CPU를 약 80% 사용한다. 승인 파일이 없는 첫 실행마다 하나씩 남았고 테스트 실행 시간이 1분대에서 30분 이상으로 늘었다. 환경 변수 `APPROVAL_TESTS_USE_REPORTER=QuietReporter`를 설정하면 diff 도구를 실행하지 않는다(ApprovalTests 24.17.0의 `EnvironmentVariableReporter`). 사람이 아닌 실행 주체(agent, CI)는 이 변수를 설정하고 테스트를 실행한다.

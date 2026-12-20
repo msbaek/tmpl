@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 /// deducted from the items balance after the coupon (omitted mileage means 0), with any leftover
 /// mileage deducted from the shipping fee (the fee never goes below 0). The remaining rules
 /// are added one test at a time in the RGB cycle.
-/// A missing cart is not handled yet: the 404 arrives with its own scenario.
+/// A cart that is not stored is rejected with CartNotFoundException (404, see GlobalExceptionHandler).
 @RestController
 public class CartTotalController {
 
@@ -34,7 +34,7 @@ public class CartTotalController {
     @Transactional(readOnly = true)
     public CartTotalResponse total(@PathVariable Long cartId, @RequestParam(defaultValue = "0") long coupon,
                                    @RequestParam(defaultValue = "0") long mileage) {
-        Cart cart = cartRepository.findById(cartId).orElseThrow();
+        Cart cart = cartRepository.findById(cartId).orElseThrow(() -> new CartNotFoundException(cartId));
         if (cart.getLines().isEmpty()) {
             return new CartTotalResponse(0, 0, 0);
         }

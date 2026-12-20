@@ -10,6 +10,7 @@ import org.approvaltests.core.Options;
 import org.approvaltests.namer.ApprovalNamer;
 import org.approvaltests.namer.NamerWrapper;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.ArrayList;
@@ -30,8 +31,8 @@ public class CartTotalSteps {
     private String cartId;
     private CartTotalApi.ApiResponse response;
 
-    public CartTotalSteps(MockMvc mockMvc, CartRepository cartRepository) {
-        this.api = new CartTotalApi(mockMvc, cartRepository);
+    public CartTotalSteps(MockMvc mockMvc, CartRepository cartRepository, JdbcTemplate jdbcTemplate) {
+        this.api = new CartTotalApi(mockMvc, cartRepository, jdbcTemplate);
     }
 
     /// Each Examples row has its own scenario name. The id before the first ". " (P1, B2, 거부-3 ...) keeps

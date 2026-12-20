@@ -2,7 +2,7 @@ package pe.msbaek.tmpl.ordering;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.cucumber.java.PendingException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -21,10 +21,12 @@ public class CartTotalApi {
 
     private final MockMvc mockMvc;
     private final CartRepository cartRepository;
+    private final JdbcTemplate jdbcTemplate;
 
-    public CartTotalApi(MockMvc mockMvc, CartRepository cartRepository) {
+    public CartTotalApi(MockMvc mockMvc, CartRepository cartRepository, JdbcTemplate jdbcTemplate) {
         this.mockMvc = mockMvc;
         this.cartRepository = cartRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     /// A cart line: unit price x quantity of one product. Products are unique within a cart.
@@ -53,10 +55,12 @@ public class CartTotalApi {
     }
 
     /// Guarantees that no cart with the given id exists.
-    /// TODO(rejection scenario for an unknown cart): fill in through the repository port. Ids are generated and
-    /// the database is shared across runs, so the id may exist; remove it instead of assuming it is absent.
+    /// Ids are generated and the database is shared across runs, so the id may exist: delete it
+    /// (lines first, then the cart) instead of assuming it is absent. The deletion is test
+    /// infrastructure like @Sql seeding, so the production port gets no delete method.
     public void ensureNoCart(long cartId) {
-        throw new PendingException("Not needed until the unknown-cart scenario");
+        jdbcTemplate.update("delete from cart_line where cart_id = ?", cartId);
+        jdbcTemplate.update("delete from cart where id = ?", cartId);
     }
 
     /// Calculates the total of a cart. A null coupon or mileage is omitted from the request (rule 7).
