@@ -71,7 +71,6 @@ APPROVAL_TESTS_USE_REPORTER=QuietReporter ./gradlew test   # agent·CI: 승인 �
 | 적대적 리뷰와 그 결과의 처리 | `CalculateCartTotal.md`의 "7. 적대적 리뷰" |
 
 파일·커밋 단위 기법 목록은 [`docs/technique-catalog.md`](docs/technique-catalog.md)에 있다.
-기법 목록의 장바구니 항목은 해당 커밋이 `origin/main`에 반영된 뒤 추가한다.
 
 ## 정본 문서
 
