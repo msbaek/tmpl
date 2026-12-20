@@ -19,7 +19,8 @@
 - 장바구니에 담는 API, 주문 조회 API, 재고 변경 API는 인수 조건에 없다. 억지로 만들어내지 않는다. 시나리오의 Given과 Then은 Protocol Driver가 repository 포트 또는 테스트 인프라(`JdbcTemplate`)로 처리한다.
 - `/tdd-plan`은 `--full`, `/tdd-rgb`는 `--gear=mid`다. 테스트 1개의 Red·Green·Blue가 커밋 1개다.
 - 상태 전이와 재고 차감은 데이터 변경이다(폭발 반경 high-stakes). 완료 시 적대적 리뷰 1회를 실행한다.
-- 도메인 규칙은 도메인 객체에 둔다(`CLAUDE.md`). Controller는 요청 값 검증, 조회, 도메인 객체 호출, 응답 매핑만 한다. 둘 이상의 aggregate를 조율하는 흐름을 어디에 둘지는 Walking Skeleton 단계에서 정하고 근거를 기록한다.
+- 도메인 규칙은 도메인 객체에 둔다(`CLAUDE.md`). Controller는 요청 값 검증, 조회, 도메인 객체 호출, 응답 매핑만 한다. 둘 이상의 aggregate를 조율하는 흐름을 어디에 둘지는 RGB의 첫 사이클에서 정하고 근거를 기록한다.
+- Walking Skeleton은 수행하지 않는다. 프로젝트에서 한 번만 수행하고 이미 수행했다(사용자 지시, 2026-12-20).
 - 모든 Gradle 실행에 `APPROVAL_TESTS_USE_REPORTER=QuietReporter`를 붙인다. docker 없는 실행은 `-PwithoutSuites`를 추가한다.
 - 문서를 스크립트로 편집할 때 절 제목은 라인 시작(`\n## 제목\n`)으로만 찾는다. 본문 문장 안에 같은 문자열이 있다.
 - subagent의 보고를 받은 뒤 diff와 테스트를 메인 세션이 직접 확인한다.
@@ -72,10 +73,12 @@
 - [ ] **Step 1: `/cucumber-acceptance`** — 모든 시나리오는 `@pending`. 승인 Step은 `NamerWrapper`를 사용한다(Phase 2의 `CartTotalSteps`와 같은 방식).
 - [ ] **Step 2: 검증** — `APPROVAL_TESTS_USE_REPORTER=QuietReporter ./gradlew test --rerun-tasks` 통과, 기존 68건 유지. dry-run으로 undefined step이 없음을 확인한다. 승인 Step은 실행해 본 적이 없다는 사실을 진행 기록에 적는다.
 
-### Task 4: Walking Skeleton
+### Task 4: Walking Skeleton — 수행하지 않는다
 
-- [ ] **Step 1: `tdd-skeleton-builder`에 위임한다** — 가장 얇은 시나리오 하나(후보: 예제 C4의 빈 장바구니 전환 거부, 또는 예제 6a·6b의 성공 경로 중 더 얇은 쪽)를 실제 DB로 관통시킨다. `Order`와 stock의 영속성 경계, BC 사이의 호출 위치, aggregate 둘을 조율하는 흐름의 위치를 확정하고 기록한다.
-- [ ] **Step 2: 검증** — 전체 테스트 통과. skeleton 시나리오 1건이 실행된다.
+Walking Skeleton은 프로젝트에서 한 번만 수행한다(사용자 지시, 2026-12-20). 이 저장소는 `member`와 `ordering`(합계 계산)에서 이미 수행했다. HTTP → 앱 → 실제 DB의 관통 경로, profile 구조, 영속성 경계는 확정돼 있다.
+
+- 앵커 문서의 절차 3번은 "수행하지 않음(프로젝트에서 이미 수행)"으로 표시한다.
+- skeleton이 정하던 것 중 이 기능에 새로 필요한 결정(`Order`와 stock의 영속성 매핑, BC 사이의 호출 위치, aggregate 둘을 조율하는 흐름의 위치)은 RGB의 첫 사이클이 실패하는 테스트와 함께 정하고 진행 기록에 적는다. 영속성 경계 규칙은 `CalculateCartTotal.md`의 "3. Walking Skeleton" 표를 따른다.
 
 ### Task 5: RGB 사이클 (mid 기어)
 
