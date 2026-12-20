@@ -53,20 +53,20 @@
 
 ### Task 1: 템플릿 문서 생성
 
-- [ ] **Step 1: `/tdd web-app pe.msbaek.tmpl.ordering.CheckOutCart`를 실행한다** (클래스 이름은 권장안 적용)
+- [x] **Step 1: `/tdd web-app pe.msbaek.tmpl.ordering.CheckOutCart`를 실행한다** (클래스 이름은 권장안 적용)
 
 템플릿 문서 상단에 `경계 기록: docs/cart-boundaries.md`와 `요구사항 원천: docs/cart-plan-input.md (§2b 주문 전환)`을 적는다. 기어는 mid다. 빈 테스트 클래스는 만들지 않는다(Phase 2에서 빈 클래스를 삭제했다).
 
-- [ ] **Step 2: 커밋한다**
+- [x] **Step 2: 커밋한다**
 
 ### Task 2: `/tdd-plan --full`
 
-- [ ] **Step 1: 단계 1(tdd-domain-modeler)** — 규칙과 예제는 plan-input §2b에서 옮긴다. 새 수치를 만들지 않는다. HTTP 형태, 거부 응답의 상태 코드처럼 원천에 없는 것은 "확인 필요"로 받는다.
-- [ ] **Step 2: 메인이 "확인 필요"를 처리한다** — 원천의 용어와 기존 샘플로 정할 수 있는 것은 권장안을 적용한다. 결과의 정본만 사용자에게 확인한다. 커밋한다.
-- [ ] **Step 3: 단계 2(tdd-example-designer)** — 6a의 중간 상태와 C2·C3을 검증하는 시나리오의 형태를 정한다. 커밋한다.
-- [ ] **Step 4: gate — Examples를 예제 6a·6b·7·C1~C4와 대조한다**
-- [ ] **Step 5: 단계 3(tdd-test-list)** — RGB 순서(Degenerate → General)와 Red 예상·Green 예상 표시. 커밋한다.
-- [ ] **Step 6: tdd-plan-critic** — critical·major가 0건이 될 때까지 반영하고 재검증한다.
+- [x] **Step 1: 단계 1(tdd-domain-modeler)** — 규칙과 예제는 plan-input §2b에서 옮긴다. 새 수치를 만들지 않는다. HTTP 형태, 거부 응답의 상태 코드처럼 원천에 없는 것은 "확인 필요"로 받는다.
+- [x] **Step 2: 메인이 "확인 필요"를 처리한다** — 원천의 용어와 기존 샘플로 정할 수 있는 것은 권장안을 적용한다. 결과의 정본만 사용자에게 확인한다. 커밋한다.
+- [x] **Step 3: 단계 2(tdd-example-designer)** — 6a의 중간 상태와 C2·C3을 검증하는 시나리오의 형태를 정한다. 커밋한다.
+- [x] **Step 4: gate — Examples를 예제 6a·6b·7·C1~C4와 대조한다**
+- [x] **Step 5: 단계 3(tdd-test-list)** — RGB 순서(Degenerate → General)와 Red 예상·Green 예상 표시. 커밋한다.
+- [x] **Step 6: tdd-plan-critic** — critical·major가 0건이 될 때까지 반영하고 재검증한다.
 
 ### Task 3: 인수 테스트 셋업
 
