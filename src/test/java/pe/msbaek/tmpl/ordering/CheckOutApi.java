@@ -76,8 +76,11 @@ public class CheckOutApi {
 
     /// Saves a cart with one line of the given unit price and quantity (scenario C6, a total calculation).
     public long seedPricedCart(long unitPrice, int quantity, String status) {
-        throw new UnsupportedOperationException(
-                "RGB item 7: Cart status seed for a priced line (CartBuilder.withLine plus status ORDER_CREATED)");
+        Cart cart = CartBuilder.aCart()
+                .withLine(unitPrice, quantity)
+                .withStatus(CartStatus.valueOf(status))
+                .build();
+        return cartRepository.save(cart).getId();
     }
 
     /// Replaces the stock of a product: deletes the product row first, then saves the given stock.

@@ -564,7 +564,7 @@ Feature: 장바구니 주문 전환
 - [x] 4. [U] 새 장바구니의 상태는 `ACTIVE`다 (규칙 25) — Green 예상. 가정: 항목 3의 Green이 상태 필드의 기본값을 `ACTIVE`로 둔다. 새 구성 요소 없음.
 - [x] 5. [G] 예제 7 — 전환 시점에 재고가 부족하면 전환을 거부한다 — Red 예상. 가정: 항목 3의 endpoint는 빈 장바구니만 거부하고 재고를 조회하지 않는다. 새 구성 요소: stock의 `Product`, `ProductRepository` 포트와 JPA 어댑터와 Spring Data 인터페이스, in-memory 어댑터, Driver의 재고 시드와 읽기, stock이 수행하는 재고 확인(첫 라인의 `수량 > 재고`)과 ordering이 그 결과로 거부하는 409.
 - [x] 6. [G] C4a — 이미 `ORDER_CREATED`인 장바구니는 409로 거부한다 — Red 예상. 가정: `Cart`의 상태 값은 `ACTIVE` 하나뿐이다. 새 구성 요소: 상태 값 `ORDER_CREATED`, 조건 3 판정(상태가 `ACTIVE`가 아니면 거부), Driver의 상태 시드. 재고는 10이라 조건 2는 통과한다.
-- [ ] 7. [G] C6 — 전환된 장바구니의 합계 계산은 장바구니 상태를 변경하지 않는다 — Green 예상. 가정: `Cart.total`은 상태를 읽지 않고 변경하지 않는다. 새 구성 요소 없음. 항목 6의 상태 시드가 `ORDER_CREATED` 장바구니를 만든다. 테스트(와 `.feature`의 `@pending` 해제)만 커밋한다.
+- [x] 7. [G] C6 — 전환된 장바구니의 합계 계산은 장바구니 상태를 변경하지 않는다 — Green 예상. 가정: `Cart.total`은 상태를 읽지 않고 변경하지 않는다. 새 구성 요소 없음. 항목 6의 상태 시드가 `ORDER_CREATED` 장바구니를 만든다. 테스트(와 `.feature`의 `@pending` 해제)만 커밋한다.
 - [ ] 8. [U] 재고 3에 수량 4는 재고 확인을 통과하지 못한다 (규칙 2의 조건 2에서 도출) — Green 예상. 가정: 항목 5의 stock 재고 확인이 `수량 > 재고`다. 새 구성 요소 없음. 수량 = 재고(통과)의 경계는 항목 20(C1)이 검증한다.
 - [ ] 9. [U] 재고 1에서 수량 2의 차감은 거절되고 재고는 1이다 (예제 C2의 수치, 규칙 19) — Red 예상. 가정: `Product`에 차감이 없다. 새 구성 요소: `Product`의 차감(재고보다 큰 수량의 거절).
 - [ ] 10. [U] stock에 없는 상품이 있는 장바구니는 재고 0으로 보고 409로 거부한다 (규칙 23) — Red 예상. 가정: 항목 5의 Green이 `findById(...).orElseThrow()`로 재고를 조회해 없는 상품에서 예외가 발생한다. 새 구성 요소 없음(없는 상품을 재고 0으로 보는 분기). 이 장바구니의 상품 ID는 이 테스트 고유라 stock에 없음이 보장된다.
@@ -698,6 +698,12 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 환경 문제: Hibernate가 `@Enumerated(STRING)`을 MySQL의 `enum('ACTIVE')` 컬럼으로 만들었고, `ddl-auto: update`는 기존 enum 컬럼에 값을 추가하지 않는다. 그래서 이미 만들어진 로컬 DB에서 `Data truncated for column 'status'`가 발생했다. Green 에이전트가 로컬 docker DB에 `ALTER TABLE cart MODIFY status ENUM('ACTIVE','ORDER_CREATED') ...`를 직접 실행했다(지시 범위 밖의 조치).
 - 근본 수정: 상태 필드에 `@JdbcTypeCode(SqlTypes.VARCHAR)`를 추가했다. 새로 만드는 스키마는 VARCHAR 컬럼이 되어 enum 값 추가가 스키마 변경을 요구하지 않는다. 새 컬럼이 실제로 VARCHAR로 생성되는지는 `Order`의 상태 컬럼이 추가되는 항목 13에서 확인한다.
 - Blue: 그 외 정리할 대상이 없다. 메인 세션이 diff로 판단했다.
+
+### 4.7 예제 C6 — 전환된 장바구니의 합계 계산 (항목 7, Green 예상)
+
+- C6의 `@pending`을 해제하고 Driver의 `seedPricedCart`(단가 지정 라인 + `ORDER_CREATED`)를 채웠다.
+- 결과: 프로덕션 변경 없이 통과했다. 합계는 예제 P2와 같은 8,000 / 3,000 / 11,000이고 장바구니는 `ORDER_CREATED`다. 예상과 같았다.
+- 메인 세션이 직접 수행했다(Driver 메서드 하나, 프로덕션 변경 없음).
 
 ## 배움 로그
 
