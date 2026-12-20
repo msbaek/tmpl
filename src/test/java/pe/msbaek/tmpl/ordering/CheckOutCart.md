@@ -558,7 +558,7 @@ Feature: 장바구니 주문 전환
 
 전환 거부와 읽기 (endpoint → 조회 → 장바구니 상태 → stock 재고)
 
-- [ ] 1. [G] 거부-2 — 숫자가 아닌 식별자는 400으로 거부한다 — Red 예상. 가정: `POST /carts/{cartId}/checkout` 매핑이 없다. 새 구성 요소: endpoint 하나(`Long` 경로 변수). 400은 Spring의 기본 동작이다.
+- [x] 1. [G] 거부-2 — 숫자가 아닌 식별자는 400으로 거부한다 — Red 예상. 가정: `POST /carts/{cartId}/checkout` 매핑이 없다. 새 구성 요소: endpoint 하나(`Long` 경로 변수). 400은 Spring의 기본 동작이다.
 - [ ] 2. [G] 거부-1 — 저장되지 않은 장바구니는 404로 거부한다 — Red 예상. 가정: 직전 endpoint는 조회하지 않는다. 새 구성 요소: `CartRepository.findById` 호출(기존 포트), Driver의 `ensureNoCart`. 기존 `CartNotFoundException`·404 handler를 재사용한다.
 - [ ] 3. [G] C4b — 빈 장바구니는 409로 거부한다 — Red 예상. 가정: endpoint가 장바구니를 조회만 하고 `Cart`에 상태가 없다. Then의 "장바구니는 ACTIVE 상태다"가 상태를 읽으므로 상태 읽기가 없어 Red가 성립한다. 새 구성 요소: `Cart`의 상태(필드와 컬럼, 값은 `ACTIVE`), 라인 없음 판정, 409 거부 예외와 handler, Driver의 빈 장바구니 시드와 상태 읽기, `sql/carts.sql`·`cart-with-line.sql`의 컬럼 갱신. "주문은 생성되지 않는다"는 테스트 쪽 `JdbcTemplate`이 `orders`를 읽는다. 테이블이 없으면 조회가 실패하므로 최소 `Order` 엔티티(테이블 `orders`, 식별자와 장바구니 ID)도 이 항목의 새 구성 요소다.
 - [ ] 4. [U] 새 장바구니의 상태는 `ACTIVE`다 (규칙 25) — Green 예상. 가정: 항목 3의 Green이 상태 필드의 기본값을 `ACTIVE`로 둔다. 새 구성 요소 없음.
@@ -651,5 +651,12 @@ Feature: 장바구니 주문 전환
 mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 대체한다. 사용자가 질문 최소화를 지시했다(2026-12-19). 커밋 단위는 mid 그대로다(테스트 1개의 Red·Green·Blue가 커밋 1개).
 
 - 2026-12-20: 단계 3(테스트 목록) 확정. critic 3회(1차 critical 2·major 7, 2차 major 3, 3차 major 1)의 지적을 반영했다. 항목 28건([G] 12, [U] 16).
+
+### 4.1 거부-2 — 숫자가 아닌 식별자 (항목 1)
+
+- Red: 거부-2의 `@pending`을 해제했다. 실패 메시지는 `expected: 400 but was: 404`다(`POST /carts/{cartId}/checkout` 매핑이 없다).
+- Green: `CheckOutController`에 `Long` 경로 변수의 endpoint 하나를 추가했다. 본문이 없는 메서드다. 400은 Spring의 타입 변환 실패와 기존 `GlobalExceptionHandler`가 응답한다. handler는 추가하지 않았다.
+- 승인한 본문은 합계 계산의 거부-2와 `instance`만 다르다(`/carts/abc/checkout`).
+- Blue: 정리할 대상이 없다(본문이 없는 메서드 하나). 에이전트 없이 메인 세션이 diff로 판단했다.
 
 ## 배움 로그
