@@ -1,4 +1,5 @@
--- Fixed id 900001 is far above the IDENTITY values that scenarios generate, so it does not collide with them.
+-- Fixed id 900001. Inserting an explicit id moves the table's AUTO_INCREMENT past it, so ids generated
+-- afterwards are larger and never collide with it.
 -- Only this cart's own rows are deleted; rows of other tests and scenarios are left alone.
 delete from cart_line where cart_id = 900001;
 delete from cart where id = 900001;

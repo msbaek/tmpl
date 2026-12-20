@@ -11,8 +11,8 @@
 - [x] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
 - [x] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
 - [x] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
-- [ ] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
-- [ ] 8. 하드닝 게이트 (① CRAP·DRY 분석 → ② /system-wide-refactoring → ③ mutation 대표 파일 1개 — 제안만, 실행은 사용자 결정)
+- [x] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
+- [x] 8. 하드닝 게이트 (① CRAP·DRY 분석 → ② /system-wide-refactoring → ③ mutation 대표 파일 1개 — 제안만, 실행은 사용자 결정)
 
 ## 규칙
 
@@ -188,7 +188,9 @@ B4·B5는 적대적 리뷰(7단계)가 발견한 공백을 닫는다. 남은 마
 ## 미확정
 
 1. 규칙 3(상품 유일)의 위반은 어디에서 거부하는가? 장바구니에 담는 기능을 구현하는 plan에서 결정한다. Phase 2에는 위반을 만드는 경로가 없다. 규칙 2(수량 1 이상)와 규칙 6(금액은 음수 불가)의 라인 데이터 위반도 같다.
-2. 장바구니가 없고 쿠폰·마일리지도 잘못된 요청은 404인가 400인가? 규칙 9와 11은 두 거부의 우선순위를 정하지 않는다. 시나리오와 테스트로 고정하지 않는다.
+2. 장바구니가 없고 쿠폰·마일리지도 잘못된 요청은 404인가 400인가? 규칙 9와 11은 두 거부의 우선순위를 정하지 않는다. 시나리오와 테스트로 고정하지 않는다. 현재 구현은 조회 전에 검증하므로 400이다.
+3. 쿠폰·마일리지의 숫자 형식은 어디까지 허용하는가? 규칙 11은 정수가 아닌 값을 거부한다. Spring의 `long` 변환은 `0x1388`, `#1388`, `+5000`, `5 000`(공백), `05000`, 아랍-인도 숫자를 5,000으로 받아들인다(7단계에서 실행으로 확인). 코드를 변경하지 않았다. 엄격한 형식이 필요해지면 문자열로 받아 검증한다.
+4. 금액이 `long` 범위를 넘으면 어떤 응답인가? `Cart.total`은 `ArithmeticException`을 던진다. 이 예외의 HTTP 응답은 정하지 않았고 테스트로 고정하지 않았다. 라인의 단가·수량 상한은 범위 밖이다(plan-input §1).
 
 결정된 항목 (2026-12-19):
 
@@ -200,6 +202,12 @@ B4·B5는 적대적 리뷰(7단계)가 발견한 공백을 닫는다. 남은 마
 - 소수로 입력된 쿠폰·마일리지는 거부한다(규칙 11). 근거: 규칙 6. 권장안 적용.
 - 예제 5의 라인 구성은 3,000×1이다. 원천은 상품 합계 3,000만 적는다. 기대값(3,000 / 3,000 / 3,000)은 변경하지 않았다. 권장안 적용.
 - HTTP 형태는 `GET /carts/{cartId}/total?coupon=5000&mileage=3000`이다. 합계 계산은 상태를 변경하지 않는다. 권장안 적용.
+
+결정된 항목 (2026-12-20, 7단계 적대적 리뷰):
+
+- 경계 예제 B4·B5는 리뷰어가 계산하고 사용자가 수치를 확인했다.
+- 금액 계산은 `Cart`가 수행한다. Controller에서 `Cart.total(coupon, mileage)`로 옮겼다. 사용자 결정.
+- 금액 연산이 `long` 범위를 넘으면 틀린 금액 대신 예외로 실패한다. 사용자 결정.
 
 ## 1. 요구사항 — 도메인 규칙(0층) + User Story
 
@@ -350,6 +358,8 @@ Feature: 장바구니 합계 계산
 
 property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 
+결정(2026-12-20): 채택하지 않았다. property 테스트 도구(jqwik) 의존성이 없고, RGB 동안 계산이 Controller에 있어 실행 비용이 컸다. 7단계에서 계산을 `Cart`로 옮긴 뒤에는 `CartTest`가 Spring 없이 실행된다. 후보 A·B가 탐지했을 overflow는 `CartTest`의 예제 3건으로 검증한다. property 테스트는 도구가 필요해지는 시점에 추가한다.
+
 - 후보 A: 임의의 라인·쿠폰·마일리지에 대해 최종 결제 금액 ≥ 0 (규칙 17)
 - 후보 B: 임의의 라인·쿠폰·마일리지에 대해 최종 결제 금액 ≤ 상품 합계 + 규칙 5의 배송비 (할인은 금액을 늘리지 않는다)
 - 후보 C: 임의의 라인에 대해 쿠폰·마일리지가 둘 다 생략이면 최종 결제 금액 = 상품 합계 + 규칙 5의 배송비 (규칙 7)
@@ -359,6 +369,8 @@ property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 도출: 가장 일반적인 예제 3(쿠폰·마일리지·배송비 차감·상한)에서 시작해 한 번에 한 규칙을 걷어내며 내려간 뒤 reverse 정렬했다. 대표 입력인 예제 1과 경계 문서화 예제 B2는 확인 항목으로 삽입했다. 거슬러 내려간 경로는 마일리지 상한(3) → 배송비 차감(2) → 마일리지(B3) → 쿠폰 하한(5) → 쿠폰(B1) → 라인 합산(P1) → 라인 1개(P2) → 빈 장바구니(4)다. 거부는 계산 규칙과 독립이므로 마지막에 둔다.
 
 도메인 계산 (순수 계산 객체가 한 번에 한 규칙씩 일반화된다)
+
+RGB 동안 계산은 `CartTotalController.total`에 있었다. Green은 통과만 시키고 Blue는 같은 클래스 안에서만 정리하기 때문이다. 7단계에서 `/system-wide-refactoring`으로 `Cart.total`로 옮겼다(커밋 `5bcae98`, `cc7a00a`).
 
 - [x] 1. [G] 예제 4 — 빈 장바구니는 상품 합계·배송비·최종 결제 금액이 모두 0원이다 — Walking Skeleton
 - [x] 2. [G] 예제 P2 — 라인 1개는 상품 합계에 배송비를 더한다 — Red 예상
@@ -475,7 +487,7 @@ raw body 승인과 관통 확인:
 | Controller의 `findById` 호출 삭제 | 전체 통과(검증 공백) |
 
 - 조회 호출의 존재는 지금 SQL 로그로만 확인된다. 거부-1(항목 13)의 404 시나리오가 이 공백을 커버한다.
-- Controller의 `@Transactional(readOnly = true)`를 제거해도 실패하는 테스트가 없다. 지연 로딩(LAZY) 연관이 없기 때문이다. `member` 샘플과 같은 공백이다.
+- Controller의 `@Transactional(readOnly = true)`를 제거해도 실패하는 테스트가 없다. `member` 샘플과 같은 공백이다. skeleton 시점의 이유는 지연 로딩(LAZY) 연관이 없다는 것이었다. 항목 2 이후의 이유는 다르다: 라인은 LAZY지만 `@EntityGraph`가 조회에서 함께 로딩하므로 트랜잭션 밖에서도 접근된다(7단계에서 제거 후 전체 통과를 실행으로 확인).
 
 5단계와 이후 항목으로 남긴 것:
 
@@ -841,6 +853,53 @@ Steps (`CartTotalSteps`):
 - `./gradlew test --rerun-tasks`: 63건, 실패 0건(5단계 62건 + in-memory API 테스트 1건).
 - docker 없는 실행: `DOCKER_HOST=unix:///nonexistent/docker.sock ./gradlew test --tests '*InMemory*' --rerun-tasks`는 실패한다. in-memory 테스트 15건(4개 클래스)은 통과하고 Cucumber 시나리오 15건이 실패한다. 원인과 확인 방법은 배움 로그에 있다.
 - suite engine을 제외하는 임시 init script를 추가해 같은 명령을 실행하면 in-memory 테스트 15건만 실행되고 모두 통과한다.
+
+### 7. 적대적 리뷰
+
+- 실행 조건: 폭발 반경(blast radius) high-stakes(금액 계산). 5·6단계를 마친 뒤 실행했다(2026-12-20).
+- 리뷰 기준점: `f8935e1..b797e08` diff. 리뷰어는 `adversarial-reviewer` agent다. 지적은 실패 주입과 임시 테스트로 재현했고 저장소는 원복했다.
+- 결과: critical 0건, major 3건, minor 4건.
+- 사용자 결정(2026-12-20): major 3건은 모두 수정한다. minor는 권장안대로 처리한다.
+
+| Major | 지적 | 처리 | 테스트·커밋 |
+|---|---|---|---|
+| M1 | 남은 마일리지의 배송비 차감이 예제 2·3(쿠폰 5,000, 쿠폰 후 잔액 3,000)으로만 검증됐다. "쿠폰이 있을 때만 배송비로 넘긴다"와 "쿠폰 후 잔액이 0이면 넘기지 않는다"는 구현이 63건을 모두 통과했다. | 수정 | 예제 B4·B5 추가(`5d0f5b5`). 두 구현을 주입하면 각각 B4, B5가 실패한다 |
+| M2 | 라인 금액의 overflow로 상품 합계와 결제 금액이 음수가 됐다(규칙 17 위반). Phase 2의 HTTP로는 만들 수 없는 데이터다. | 수정(예외로 실패) | `CartTest` 3건. `Math.multiplyExact`·`addExact`(`1a32c86`, `65dfe75`, `7f46a29`) |
+| M3 | 금액 계산이 Controller에 있었다. 문서는 순수 계산 객체라고 적었다. 그대로 모방되면 도메인 규칙이 Controller에 작성된다. | 수정(`/system-wide-refactoring`) | Extract Method(`5bcae98`), Move Method(`cc7a00a`). 테스트는 수정하지 않았다 |
+
+| Minor | 지적 | 처리 |
+|---|---|---|
+| m1 | Spring의 `long` 변환이 규칙 11보다 관대하다(`#1388`, `5 000` 등이 5,000으로 적용). | 코드 변경 없음. `## 미확정` 3에 기록 |
+| m2 | 성공 Step이 응답 상태를 확인하지 않았다. `asLong()`은 `null`·문자열을 0으로 읽는다. | 수정. Driver의 `totalOf`가 상태 200과 JSON 정수 타입을 단언한다(`a96d7fc`) |
+| m3 | 낡은 주석·문서(Controller의 "Skeleton-stage", `@Transactional` 공백의 이유, `cart-with-line.sql`의 주석, property 후보의 결정 누락), 빈 클래스 `CalculateCartTotalTest`. | 수정. 빈 클래스는 삭제했다(`b473ec4`) |
+| m4 | docker 없는 실행 명령이 Cucumber suite까지 실행해 실패했다. | 수정. `-PwithoutSuites`(`09b143b`) |
+
+- M3의 이동 뒤 구조: Controller는 요청 값 검증 → 조회 → `cart.total(coupon, mileage)` → 응답 매핑이다. `Cart.total`은 도메인 record `CartTotal`을 반환한다. 트랜잭션 경계는 그대로 Controller다.
+- M3에서 버린 대안: 별도 계산 클래스(domain service). 계산에 필요한 상태가 `Cart` 하나다.
+- 요청 값 검증(음수 거부)은 Controller에 남겼다. HTTP 입력의 규칙이다(규칙 11).
+- 수정 후 전체 테스트: 68건, 실패 0건. docker 없는 실행: `--tests "*InMemory*" -PwithoutSuites` 15건, `--tests "*CartTest" -PwithoutSuites` 3건.
+
+처리하지 않은 항목(리뷰어의 residual risk):
+
+- 병렬 실행을 켜면 `CartRepositoryImplTest`의 `deleteAll()`이 다른 fork의 Cucumber 시드를 삭제한다. 현재는 병렬 실행을 설정하지 않았다(코드 판독).
+- 음수 쿠폰·마일리지 요청도 `@Transactional` 메서드에 들어온 뒤 거부된다. 트랜잭션이 connection을 얻는지는 확인하지 않았다(코드 판독).
+- `cart_line`은 PK가 없는 `@ElementCollection` bag이고 컬럼이 nullable이다. 담기 기능이 생기면 변경마다 라인 전체를 삭제하고 다시 넣는다. 담기 기능의 plan에서 다룬다(`## 미확정` 1).
+- 거부-3·4 시나리오는 빈 장바구니로만 실행된다.
+- 빈 장바구니에 쿠폰·마일리지를 입력한 요청의 테스트가 없다. 임시 테스트의 결과는 0 / 0 / 0으로 규칙과 일치했다.
+
+### 8. 하드닝 게이트
+
+- 8단계는 제안만 하는 단계다. ② 구조 정리는 7단계의 M3 수정으로 사용자 결정에 따라 실행했다(2026-12-20).
+- ① CRAP·DRY 점검, ③ mutation, ④ Gherkin mutation은 실행하지 않았다. 제안만 했다.
+
+| 단계 | 제안 또는 결과 |
+|---|---|
+| ① CRAP·DRY 점검 | 제안. 대상은 `src/main/java/pe/msbaek/tmpl/ordering/`와 `web/GlobalExceptionHandler.java`다 |
+| ② 구조 정리 | 실행. `/system-wide-refactoring`으로 계산을 `Cart.total`로 옮겼다(`5bcae98`, `cc7a00a`) |
+| ③ mutation | 제안. 대상 파일은 `Cart.java` 1개다(금액 계산이 있는 파일). ② 이후에 실행한다 |
+| ④ Gherkin mutation | 제안. `.feature`의 값이 결과에 영향을 주는지 확인한다 |
+
+- mutation 도구는 ApprovalTests를 실행한다. 실행할 때 `APPROVAL_TESTS_USE_REPORTER=QuietReporter`를 설정한다(배움 로그의 항목 11~13).
 
 ## 배움 로그
 
