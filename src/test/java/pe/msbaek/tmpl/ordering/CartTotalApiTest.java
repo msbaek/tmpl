@@ -1,8 +1,11 @@
 package pe.msbaek.tmpl.ordering;
 
 import org.approvaltests.Approvals;
+import org.approvaltests.namer.NamerFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -55,5 +58,25 @@ class CartTotalApiTest {
 
         assertThat(response.status()).isEqualTo(200);
         Approvals.verify(response.body());
+    }
+
+    /// The body names the rejected parameter and echoes its value, so each case approves its own body.
+    /// withParameters splits the approved file name per case.
+    @ParameterizedTest(name = "{0}")
+    @Sql("/sql/cart-with-line.sql")
+    @DisplayName("정수가 아닌 쿠폰·마일리지는 400 ProblemDetail로 거부된다")
+    @CsvSource(value = {
+            "소수 쿠폰,1.5,",
+            "소수 마일리지,,1.5",
+            "숫자가 아닌 마일리지,,abc"
+    })
+    void rejectsNonIntegerCouponAndMileage(String label, String coupon, String mileage) throws Exception {
+        CartTotalApi.ApiResponse response = cartTotalApi().calculateTotal("900001", coupon, mileage);
+
+        assertThat(response.status()).isEqualTo(400);
+        assertThat(response.contentType()).startsWith("application/problem+json");
+        try (var ignored = NamerFactory.withParameters(label.replace(' ', '_'))) {
+            Approvals.verify(response.body());
+        }
     }
 }

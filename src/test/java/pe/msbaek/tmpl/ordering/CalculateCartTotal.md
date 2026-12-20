@@ -8,7 +8,7 @@
 - [x] 1. 앵커 작성 (규칙 + 예제 검산표 + 미확정)
 - [x] 2. 인수 테스트 셋업 (.feature + Runner, 미구현은 @pending — .feature가 시나리오의 실행되는 정본)
 - [x] 3. Walking Skeleton 구현
-- [ ] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
+- [x] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
 - [ ] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
 - [ ] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
 - [ ] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
@@ -354,7 +354,7 @@ property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 - [x] 14. [G] 거부-3 — 음수 쿠폰은 400으로 거부한다 — Red 예상
 - [x] 15. [G] 거부-4 — 음수 마일리지는 400으로 거부한다 — Red 예상
 - [x] 16. [G] 거부-5 — 숫자가 아닌 쿠폰은 400으로 거부한다 — Green 예상(Spring 기본 동작)
-- [ ] 17. [U] 정수가 아닌 쿠폰·마일리지의 입력 변형(1.5, 1.5, abc)은 400으로 거부한다 — Green 예상(Spring 기본 동작)
+- [x] 17. [U] 정수가 아닌 쿠폰·마일리지의 입력 변형(1.5, 1.5, abc)은 400으로 거부한다 — Green 예상(Spring 기본 동작)
 
 ### Gherkin과의 중복 점검
 
@@ -634,6 +634,12 @@ Blue의 결정:
 - 메인 세션이 거부-5 블록의 `@pending`을 해제했다. 프로덕션 코드 변경은 없다. Spring Boot의 ProblemDetail advice가 400을 응답한다. 예상(Green 예상)과 같다.
 - 응답 본문을 승인했다: `CartTotalSteps.bodyIsProblemDetail.거부_5.approved.txt`. 거부-2와 같은 형식이다.
 - 거부 Outline의 마지막 블록이므로 Examples를 한 표로 합쳤다. `.feature`에 `@pending`이 남아 있지 않다.
+
+### 4.17 정수가 아닌 쿠폰·마일리지 입력 변형 (Green 예상)
+
+- 테스트: `CartTotalApiTest.rejectsNonIntegerCouponAndMileage`(`@ParameterizedTest`, 3건: 소수 쿠폰 1.5, 소수 마일리지 1.5, 마일리지 abc). 상태 400과 `application/problem+json`을 단언하고 본문을 승인한다.
+- 본문 검증 방식: 케이스별 raw body 승인 3건(`NamerFactory.withParameters`로 파일명 분리). 본문의 `detail`이 거부된 파라미터 이름과 값을 담아 거부-5 승인 파일과 내용이 다르고, 상태만 단언하면 어느 파라미터가 거부됐는지 검증에서 빠진다. 승인 파일은 한 줄이라 유지 비용이 작다.
+- 결과: 프로덕션 코드 변경 없이 통과했다. 예상(Green 예상)과 같다. 쿠폰 입력을 `1`로 바꾸면 그 케이스만 실패했고 원복했다.
 
 ## 배움 로그
 

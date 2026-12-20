@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Bad Request","status":400,"detail":"Failed to convert 'coupon' with value: '1.5'","instance":"/carts/900001/total"}
