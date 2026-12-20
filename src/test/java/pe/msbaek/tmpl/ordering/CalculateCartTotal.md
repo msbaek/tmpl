@@ -351,7 +351,7 @@ property-based 후보 (후보로만 표시, 채택은 Red 단계에서 결정)
 
 - [x] 12. [G] 거부-2 — 숫자가 아닌 식별자는 400으로 거부한다 — Green 예상(Spring 기본 동작)
 - [x] 13. [G] 거부-1 — 저장되지 않은 장바구니는 404로 거부한다 — Red 예상
-- [ ] 14. [G] 거부-3 — 음수 쿠폰은 400으로 거부한다 — Red 예상
+- [x] 14. [G] 거부-3 — 음수 쿠폰은 400으로 거부한다 — Red 예상
 - [ ] 15. [G] 거부-4 — 음수 마일리지는 400으로 거부한다 — Red 예상
 - [ ] 16. [G] 거부-5 — 숫자가 아닌 쿠폰은 400으로 거부한다 — Green 예상(Spring 기본 동작)
 - [ ] 17. [U] 정수가 아닌 쿠폰·마일리지의 입력 변형(1.5, 1.5, abc)은 400으로 거부한다 — Green 예상(Spring 기본 동작)
@@ -604,6 +604,18 @@ Blue의 결정:
 Blue의 결정:
 
 - 변경 없음. Green은 `member` 샘플과 같은 형태의 예외와 handler를 추가했다. 메인 세션이 diff를 검토해 변경 없음으로 판정했다.
+
+### 4.14 거부-3 — 음수 쿠폰 400
+
+- Red: 오케스트레이터가 `@pending`을 해제했다. 실패 메시지는 `expected: 400 but was: 200`이다.
+- Green: `NegativeCouponException`을 추가했다. Controller가 장바구니 조회 전에 `coupon < 0`을 검사해 던지고, `GlobalExceptionHandler`가 400 `ProblemDetail`로 변환한다. 마일리지는 검사하지 않는다(항목 15는 Red 예상 유지).
+- 버린 대안: Bean Validation(`@PositiveOrZero`)이다. `spring-boot-starter-validation` 의존성이 필요하고 이 테스트 하나에는 과하다. 쿠폰·마일리지를 함께 검증하게 되는 항목 15에서 다시 판단한다.
+- 순서: 검증이 조회보다 먼저다. 존재하지 않는 장바구니와 음수 쿠폰이 함께 오면 400이다. 테스트로 고정하지 않았다(미확정 2).
+- 승인: `CartTotalSteps.bodyIsProblemDetail.거부_3.approved.txt`이다. 생성된 장바구니 id는 실행마다 달라서 Step이 `instance`의 id를 `{cartId}`로 치환한 뒤 승인한다.
+
+Blue의 결정:
+
+- 변경 없음. 메인 세션이 diff를 검토했다. 음수 마일리지 검증이 추가되는 항목 15 뒤에 예외와 handler의 중복을 함께 정리한다.
 
 ## 배움 로그
 

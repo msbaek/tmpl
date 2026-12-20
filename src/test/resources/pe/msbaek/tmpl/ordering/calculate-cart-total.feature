@@ -63,7 +63,6 @@ Feature: 장바구니 합계 계산
       Then 요청은 상태 400으로 거부된다
       And 응답 본문은 ProblemDetail 형식이다
 
-      @pending
       Examples:
         | 예제   | 쿠폰 | 마일리지 | 걸리는 규칙          |
         | 거부-3 | -1   | 없음     | 음수 쿠폰(11)        |

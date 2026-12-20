@@ -29,6 +29,7 @@ public class CartTotalSteps {
 
     private String approvalKey;
     private String cartId;
+    private String generatedCartId;
     private CartTotalApi.ApiResponse response;
 
     public CartTotalSteps(MockMvc mockMvc, CartRepository cartRepository, JdbcTemplate jdbcTemplate) {
@@ -58,6 +59,7 @@ public class CartTotalSteps {
     @Given("^장바구니가 저장되어 있다$")
     public void anyCart() {
         this.cartId = String.valueOf(api.seedCart(List.of()));
+        this.generatedCartId = cartId;
     }
 
     @Given("^식별자가 (\\d+)인 장바구니는 저장되어 있지 않다$")
@@ -106,7 +108,13 @@ public class CartTotalSteps {
     public void bodyIsProblemDetail() {
         assertThat(MediaType.parseMediaType(response.contentType()).isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .isTrue();
-        Approvals.verify(response.body(), new Options().forFile().withNamer(approvalNamer()));
+        Approvals.verify(scrubGeneratedCartId(response.body()), new Options().forFile().withNamer(approvalNamer()));
+    }
+
+    /// A cart seeded without a fixed id gets an IDENTITY value that differs per run, so its id in "instance"
+    /// is replaced with a placeholder before approval. Fixed ids (999, non-numeric) stay as they are.
+    private String scrubGeneratedCartId(String body) {
+        return generatedCartId == null ? body : body.replace("/carts/" + generatedCartId + "/", "/carts/{cartId}/");
     }
 
     /// Names the approved file explicitly: CartTotalSteps.bodyIsProblemDetail.<scenario id>.approved.txt next to this class.

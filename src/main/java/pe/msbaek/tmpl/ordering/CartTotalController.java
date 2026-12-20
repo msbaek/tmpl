@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 /// mileage deducted from the shipping fee (the fee never goes below 0). The remaining rules
 /// are added one test at a time in the RGB cycle.
 /// A cart that is not stored is rejected with CartNotFoundException (404, see GlobalExceptionHandler).
+/// A negative coupon is rejected with NegativeCouponException (400) before the cart is looked up.
 @RestController
 public class CartTotalController {
 
@@ -34,6 +35,10 @@ public class CartTotalController {
     @Transactional(readOnly = true)
     public CartTotalResponse total(@PathVariable Long cartId, @RequestParam(defaultValue = "0") long coupon,
                                    @RequestParam(defaultValue = "0") long mileage) {
+        // Validated before the cart lookup, so a negative coupon is rejected before any calculation.
+        if (coupon < 0) {
+            throw new NegativeCouponException(coupon);
+        }
         Cart cart = cartRepository.findById(cartId).orElseThrow(() -> new CartNotFoundException(cartId));
         if (cart.getLines().isEmpty()) {
             return new CartTotalResponse(0, 0, 0);
