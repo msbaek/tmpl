@@ -128,11 +128,11 @@ public class CartTotalSteps {
     }
 
     /// Parses "10000×2 + 5000×1" into lines (unit price x quantity).
-    private static List<CartTotalApi.CartLine> parseLines(String text) {
-        List<CartTotalApi.CartLine> lines = new ArrayList<>();
+    private static List<CartTotalApi.SeedLine> parseLines(String text) {
+        List<CartTotalApi.SeedLine> lines = new ArrayList<>();
         for (String part : text.split("\\+")) {
             String[] priceAndQuantity = part.trim().split("×");
-            lines.add(new CartTotalApi.CartLine(
+            lines.add(new CartTotalApi.SeedLine(
                     Long.parseLong(priceAndQuantity[0].trim()),
                     Integer.parseInt(priceAndQuantity[1].trim())));
         }

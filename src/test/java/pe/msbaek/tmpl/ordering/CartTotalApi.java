@@ -30,8 +30,15 @@ public class CartTotalApi {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    /// A cart line: unit price x quantity of one product. Products are unique within a cart.
-    public record CartLine(long unitPrice, int quantity) {
+    /// For a context without a database (inMemory profile), where no JdbcTemplate bean exists.
+    /// HTTP calls and seedCart work as usual; ensureNoCart is not supported.
+    public CartTotalApi(MockMvc mockMvc, CartRepository cartRepository) {
+        this(mockMvc, cartRepository, null);
+    }
+
+    /// A line to seed: unit price x quantity. The product id is assigned by CartBuilder.
+    /// Not named CartLine, which is the production record in this package.
+    public record SeedLine(long unitPrice, int quantity) {
     }
 
     public record ApiResponse(int status, String contentType, String body) {
@@ -45,9 +52,9 @@ public class CartTotalApi {
     /// The acceptance criteria have no cart-creation HTTP API, so the seed does not go over HTTP.
     /// Each scenario reads only the cart it saved here, under an id the database generated,
     /// so scenarios do not share data and need no rollback or cleanup.
-    public long seedCart(List<CartLine> lines) {
+    public long seedCart(List<SeedLine> lines) {
         CartBuilder cart = aCart();
-        for (CartLine line : lines) {
+        for (SeedLine line : lines) {
             cart.withLine(line.unitPrice(), line.quantity());
         }
         return cartRepository.save(cart.build()).getId();
@@ -58,6 +65,10 @@ public class CartTotalApi {
     /// (lines first, then the cart) instead of assuming it is absent. The deletion is test
     /// infrastructure like @Sql seeding, so the production port gets no delete method.
     public void ensureNoCart(long cartId) {
+        if (jdbcTemplate == null) {
+            throw new UnsupportedOperationException(
+                    "ensureNoCart deletes rows through JDBC, and this driver was created without a JdbcTemplate");
+        }
         jdbcTemplate.update("delete from cart_line where cart_id = ?", cartId);
         jdbcTemplate.update("delete from cart where id = ?", cartId);
     }

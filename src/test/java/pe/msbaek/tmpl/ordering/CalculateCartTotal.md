@@ -10,7 +10,7 @@
 - [x] 3. Walking Skeleton 구현
 - [x] 4. 테스트 구현 (RGB 사이클 — 각 Green이 자기 시나리오 @pending 해제)
 - [x] 5. JPA Repository 완성 (계약 테스트로 InMemory와 동등성 검증)
-- [ ] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
+- [x] 6. DSL 개선 (Steps·Protocol Driver·Test Data Builder)
 - [ ] 7. 적대적 리뷰 (high 기어 또는 폭발 반경(blast radius) high-stakes 시 — 5·6을 마친 뒤 실행, diff가 전체 구현을 포함해야 함)
 - [ ] 8. 하드닝 게이트 (① CRAP·DRY 분석 → ② /system-wide-refactoring → ③ mutation 대표 파일 1개 — 제안만, 실행은 사용자 결정)
 
@@ -773,6 +773,44 @@ classDiagram
 - 스냅샷 계약은 라인의 개수로만 관찰한다. `Cart`에 필드가 추가되면 in-memory 어댑터의 복사가 그 필드를 누락해도 탐지되지 않는다.
 - `InMemoryCartRepository.clear()`와 `CartRepository.save`에는 프로덕션 호출처가 없다. `member` 샘플과 같다.
 
+### 6. DSL 개선
+
+Test Data Builder:
+
+- `CartBuilder`를 `MemberBuilder`와 같은 형태로 추가했다. 테스트는 `aCart().withLine(단가, 수량).build()`로 장바구니를 만든다(커밋 `8f1ab6e`).
+- `withLine`을 호출하지 않으면 빈 장바구니다. 라인마다 다음 상품 ID(1, 2, ...)를 부여한다(규칙 3). 어떤 테스트도 라인의 상품이 무엇인지에 의존하지 않는다.
+- 사용처는 셋이다: `CartTotalApi.seedCart`(Cucumber의 Given), `CartRepositoryContractTest`, `CartTotalInMemoryApiTest`.
+- `seedCart` 안에 있던 라인 조립 코드(순번으로 상품 ID 부여)는 Builder로 옮겼다. 동작은 변경하지 않았다.
+
+Protocol Driver (`CartTotalApi`):
+
+- nested record의 이름을 `CartLine`에서 `SeedLine`으로 변경했다. 같은 패키지의 프로덕션 record `CartLine`과 이름이 같아 Driver 안에서 어느 타입인지 구분하기 어려웠다.
+- `JdbcTemplate`이 없는 생성자를 추가했다. `inMemory` profile에는 `JdbcTemplate` bean이 없다. 이 생성자로 만든 Driver의 `ensureNoCart`는 `UnsupportedOperationException`과 이유를 발생시킨다. HTTP 호출과 `seedCart`는 그대로 동작한다.
+    - 버린 대안: 테스트가 `JdbcTemplate` 자리에 `null`을 직접 전달. 호출부에서 의미가 드러나지 않아 버렸다.
+    - 버린 대안: 시드·삭제를 Driver에서 별도 클래스로 분리. Steps가 협력 객체 둘을 가지게 되고 "시나리오가 SUT에 접근하는 유일한 지점"이라는 Driver의 역할이 나뉘어 버렸다.
+- HTTP 형태(경로, 파라미터, JSON 필드명)는 변경하지 않았다.
+
+Steps (`CartTotalSteps`):
+
+- Steps는 Gherkin 문장을 파싱하고 Driver에 위임한다. 이 단계에서 변경한 것은 `SeedLine` 타입 이름뿐이다.
+- 승인 파일의 namer와 생성된 id의 치환은 Steps에 남겼다. Cucumber step 안의 승인에만 필요한 코드이고 HTTP와 무관하다.
+
+`inMemory` profile의 API 테스트:
+
+- `CartTotalInMemoryApiTest`를 `MemberInMemoryApiTest`와 같은 형태로 추가했다(`@SpringBootTest` + `@AutoConfigureMockMvc` + `@ActiveProfiles("inMemory")`). docker 없이 실행된다.
+- 시드는 `InMemoryCartRepository.clear()` 후 Builder로 만든 장바구니를 `save`한다. 호출은 Driver로 하고 raw body를 승인한다.
+- 입력과 기대값은 검산표의 예제 1이다(라인 10,000×2 + 5,000×1, 쿠폰 5,000, 마일리지 3,000).
+- 승인한 본문(`CartTotalInMemoryApiTest.servesSameEndpointBackedByInMemoryAdapter.approved.txt`): `{"itemsTotal":25000,"shippingFee":3000,"paymentAmount":20000}`. 예제 1의 결과 세 값(25,000 / 3,000 / 20,000)과 같다.
+- `inMemory` profile에 DataSource가 없다는 단언은 `MemberInMemoryApiTest.inMemoryContextHasNoDataSource`가 가지고 있다. 같은 context이므로 중복해서 추가하지 않았다.
+- `inMemory` profile에서는 Controller의 `@Transactional`이 적용되지 않는다(`member` 샘플과 같다). 이 테스트는 트랜잭션 경계를 검증하지 않는다.
+- 실패 주입: `InMemoryCartRepository`의 복사에서 라인 복사를 제거하면 이 테스트가 실패했다(received `{"itemsTotal":0,"shippingFee":0,"paymentAmount":0}`). 원복했다.
+
+검증:
+
+- `./gradlew test --rerun-tasks`: 63건, 실패 0건(5단계 62건 + in-memory API 테스트 1건).
+- docker 없는 실행: `DOCKER_HOST=unix:///nonexistent/docker.sock ./gradlew test --tests '*InMemory*' --rerun-tasks`는 실패한다. in-memory 테스트 15건(4개 클래스)은 통과하고 Cucumber 시나리오 15건이 실패한다. 원인과 확인 방법은 배움 로그에 있다.
+- suite engine을 제외하는 임시 init script를 추가해 같은 명령을 실행하면 in-memory 테스트 15건만 실행되고 모두 통과한다.
+
 ## 배움 로그
 
 - Cucumber Step의 수치 단언은 응답 본문에 필드가 추가돼도 통과한다. 실패 주입에서 raw body 승인 테스트만 실패했다. 그래서 직렬화 포맷은 raw body 승인 테스트가 커버한다.
@@ -781,3 +819,5 @@ classDiagram
 - 항목 4·5: 항목 4 커밋(`f4b6b2c`)에서 메인 세션의 문서 편집 스크립트가 §3 머리말 문장 안의 `## 배움 로그` 문자열을 절 제목으로 오인했다. `### 4.4` 절이 그 문장 중간에 삽입된 채 커밋됐다. 항목 5 커밋에서 제자리로 옮겼다. 이후 문서 편집은 라인 시작의 제목만 기준으로 한다.
 - 항목 12: 플러그인 `web-app-acceptance.md`의 Step 내 승인 방식(`new Options().forFile().withAdditionalInformation(key)`)은 cucumber-junit-platform-engine 7.20.1 + ApprovalTests 24.17.0에서 동작하지 않는다. ApprovalTests의 기본 namer가 stack에서 `@Test` 메서드를 찾는데 Cucumber step에는 없다. `withAdditionalInformation`과 `withBaseName`은 모두 기본 namer를 먼저 만든다. `forFile().withNamer(new NamerWrapper(이름, 디렉터리))`로 namer를 직접 지정하면 동작한다. E-1에서는 모든 시나리오가 `@pending`이어서 이 Step이 실행되지 않았고 dry-run은 step 매칭만 확인한다. 플러그인 정본에 반영할 차이다(Phase 5).
 - 항목 11~13: ApprovalTests는 승인이 실패하면 diff 도구를 실행한다. 이 기기에서는 `idea diff <received> <approved>` 프로세스가 실행되고 종료되지 않으며 각각 CPU를 약 80% 사용한다. 승인 파일이 없는 첫 실행마다 하나씩 남았고 테스트 실행 시간이 1분대에서 30분 이상으로 늘었다. 환경 변수 `APPROVAL_TESTS_USE_REPORTER=QuietReporter`를 설정하면 diff 도구를 실행하지 않는다(ApprovalTests 24.17.0의 `EnvironmentVariableReporter`). 사람이 아닌 실행 주체(agent, CI)는 이 변수를 설정하고 테스트를 실행한다.
+- 5단계: 계약 테스트가 없을 때 `CartRepositoryJpa.findById`의 `@EntityGraph`를 제거해도 모든 테스트가 통과했다. Controller의 트랜잭션 안에서는 지연 로딩이 성공한다. 트랜잭션 밖에서 실행하는 계약 테스트만 이 제거를 탐지한다. 상세는 진행 기록 `5. JPA Repository` 절에 있다.
+- 6단계: Gradle의 `--tests` 필터는 `@Suite` 클래스 `RunCartCucumberTest`의 Cucumber 시나리오를 제외하지 않는다. `ordering`의 어떤 클래스와도 일치하지 않는 필터(`--tests '*InMemoryMember*'`)에서도 시나리오 15건이 실행됐다. 시나리오는 `local` profile이므로 docker가 없으면 실패한다. 그래서 `member` 샘플 문서(M1)의 docker 없는 실행 명령은 `.feature` 도입 이후 BUILD FAILED가 된다. in-memory 테스트 자체는 그 실행에서 통과한다. `tasks.withType(Test)`에 `excludeEngines 'junit-platform-suite'`를 추가하는 임시 init script를 `-I`로 지정하면 in-memory 테스트만 실행되고 통과한다. 필터가 시나리오를 제외하지 않는 원인은 확인하지 않았다. `build.gradle`은 변경하지 않았다.

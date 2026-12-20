@@ -7,6 +7,7 @@ import java.util.List;
 /// A cart built without withLine has no lines.
 /// Each line gets the next unused product id (1, 2, ...), because products are unique within a cart (rule 3)
 /// and no test cares which product a line holds.
+/// Callers: CartTotalApi.seedCart (Cucumber Given), CartRepositoryContractTest and CartTotalInMemoryApiTest.
 /// As Cart grows, a new attribute gets a default here, and callers that do not set it keep compiling.
 class CartBuilder {
 
