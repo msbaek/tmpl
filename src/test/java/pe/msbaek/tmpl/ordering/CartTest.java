@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 ///
 /// Test list (degenerate -> general)
 /// - [x] 라인 금액(단가 × 수량)이 long 범위를 넘으면 틀린 금액 대신 예외가 발생한다
-/// - [ ] 라인 금액의 합이 long 범위를 넘으면 예외가 발생한다
+/// - [x] 라인 금액의 합이 long 범위를 넘으면 예외가 발생한다
 /// - [ ] 상품 잔액과 배송비의 합이 long 범위를 넘으면 예외가 발생한다
 class CartTest {
 
@@ -20,6 +20,14 @@ class CartTest {
     @DisplayName("라인 금액(단가 × 수량)이 long 범위를 넘으면 틀린 금액 대신 예외가 발생한다")
     void failsWhenLineAmountOverflows() {
         Cart cart = aCart().withLine(Long.MAX_VALUE, 2).build();
+
+        assertThatThrownBy(() -> cart.total(0, 0)).isInstanceOf(ArithmeticException.class);
+    }
+
+    @Test
+    @DisplayName("라인 금액의 합이 long 범위를 넘으면 예외가 발생한다")
+    void failsWhenSumOfLinesOverflows() {
+        Cart cart = aCart().withLine(Long.MAX_VALUE, 1).withLine(1, 1).build();
 
         assertThatThrownBy(() -> cart.total(0, 0)).isInstanceOf(ArithmeticException.class);
     }

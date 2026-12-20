@@ -66,7 +66,7 @@ public class Cart {
     private long sumOfLines() {
         long sum = 0;
         for (CartLine line : lines) {
-            sum += Math.multiplyExact(line.unitPrice(), line.quantity());
+            sum = Math.addExact(sum, Math.multiplyExact(line.unitPrice(), line.quantity()));
         }
         return sum;
     }
