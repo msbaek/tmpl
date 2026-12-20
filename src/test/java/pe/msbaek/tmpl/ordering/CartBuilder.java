@@ -1,0 +1,31 @@
+package pe.msbaek.tmpl.ordering;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/// Test Data Builder: a test names only what it cares about, here the unit price and quantity of each line.
+/// A cart built without withLine has no lines.
+/// Each line gets the next unused product id (1, 2, ...), because products are unique within a cart (rule 3)
+/// and no test cares which product a line holds.
+/// As Cart grows, a new attribute gets a default here, and callers that do not set it keep compiling.
+class CartBuilder {
+
+    private final List<CartLine> lines = new ArrayList<>();
+
+    static CartBuilder aCart() {
+        return new CartBuilder();
+    }
+
+    CartBuilder withLine(long unitPrice, int quantity) {
+        lines.add(new CartLine(lines.size() + 1L, unitPrice, quantity));
+        return this;
+    }
+
+    Cart build() {
+        Cart cart = new Cart();
+        for (CartLine line : lines) {
+            cart.addLine(line.productId(), line.unitPrice(), line.quantity());
+        }
+        return cart;
+    }
+}

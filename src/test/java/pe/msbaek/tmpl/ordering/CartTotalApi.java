@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static pe.msbaek.tmpl.ordering.CartBuilder.aCart;
 
 /// Protocol Driver (Four Layer): the only place the cart-total scenarios touch the SUT.
 /// Steps say what happens in domain terms; the HTTP shape (path, query parameters, JSON fields) lives here.
@@ -45,13 +46,11 @@ public class CartTotalApi {
     /// Each scenario reads only the cart it saved here, under an id the database generated,
     /// so scenarios do not share data and need no rollback or cleanup.
     public long seedCart(List<CartLine> lines) {
-        Cart cart = new Cart();
-        for (int i = 0; i < lines.size(); i++) {
-            CartLine line = lines.get(i);
-            // Distinct product id per line: products are unique within a cart (rule 3).
-            cart.addLine(i + 1L, line.unitPrice(), line.quantity());
+        CartBuilder cart = aCart();
+        for (CartLine line : lines) {
+            cart.withLine(line.unitPrice(), line.quantity());
         }
-        return cartRepository.save(cart).getId();
+        return cartRepository.save(cart.build()).getId();
     }
 
     /// Guarantees that no cart with the given id exists.
