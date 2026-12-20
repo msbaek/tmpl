@@ -13,6 +13,9 @@ public class StockAvailabilityImpl implements StockAvailability {
 
     @Override
     public boolean covers(long productId, int quantity) {
-        return !productRepository.findById(productId).orElseThrow().isShortFor(quantity);
+        // A product unknown to stock has no stock, so it covers nothing.
+        return productRepository.findById(productId)
+                .map(product -> !product.isShortFor(quantity))
+                .orElse(false);
     }
 }

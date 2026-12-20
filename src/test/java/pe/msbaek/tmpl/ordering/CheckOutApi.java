@@ -85,10 +85,15 @@ public class CheckOutApi {
 
     /// Replaces the stock of a product: deletes the product row first, then saves the given stock.
     public void seedStock(long productId, int stock) {
-        // Deleted through JDBC, like CartTotalApi.ensureNoCart: no scenario deletes a product, so the
-        // production port gets no delete method only for seeding.
-        jdbcTemplate.update("delete from product where id = ?", productId);
+        ensureNoStock(productId);
         productRepository.save(new Product(productId, stock));
+    }
+
+    /// Makes sure the stock context has no product with the given id.
+    /// Deleted through JDBC, like CartTotalApi.ensureNoCart: no scenario deletes a product, so the
+    /// production port gets no delete method only for seeding.
+    public void ensureNoStock(long productId) {
+        jdbcTemplate.update("delete from product where id = ?", productId);
     }
 
     /// Saves an order copied from the lines of the cart, with the given status.
