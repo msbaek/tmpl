@@ -12,6 +12,8 @@ import java.util.List;
 class CartBuilder {
 
     private final List<CartLine> lines = new ArrayList<>();
+    /// Null keeps the default status of a new cart.
+    private CartStatus status;
 
     static CartBuilder aCart() {
         return new CartBuilder();
@@ -28,8 +30,14 @@ class CartBuilder {
         return this;
     }
 
+    CartBuilder withStatus(CartStatus status) {
+        this.status = status;
+        return this;
+    }
+
     Cart build() {
-        Cart cart = new Cart();
+        // The package-private constructor sets the status without a production setter.
+        Cart cart = status == null ? new Cart() : new Cart(null, status);
         for (CartLine line : lines) {
             cart.addLine(line.productId(), line.unitPrice(), line.quantity());
         }

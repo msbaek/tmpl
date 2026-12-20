@@ -49,7 +49,6 @@ Feature: 장바구니 주문 전환
   # US-1
   Rule: 이미 전환된 장바구니와 빈 장바구니는 전환하지 않는다
 
-    @pending
     Scenario: 예제 C4a. 이미 주문으로 전환된 장바구니는 다시 전환하지 않는다
       Given 상품 A를 2개 담은 장바구니가 ORDER_CREATED 상태로 저장되어 있다
       And 상품 A의 재고 10개가 저장되어 있다

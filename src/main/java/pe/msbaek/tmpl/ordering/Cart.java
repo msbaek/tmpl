@@ -15,6 +15,8 @@ import java.util.List;
 import lombok.Getter;
 import pe.msbaek.tmpl.stock.StockAvailability;
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /// Aggregate root of the ordering context. The store assigns the id.
 /// Lines are owned by the cart and mapped as a LAZY collection loaded with @EntityGraph.
@@ -30,7 +32,10 @@ public class Cart {
     private Long id;
 
     /// The column default lets rows that existed before the column was added (ddl-auto: update) load as ACTIVE.
+    /// Mapped as VARCHAR, not as a MySQL enum column: ddl-auto: update does not add a new enum value
+    /// to an existing enum column, so adding a status would fail on a database created earlier.
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false)
     @ColumnDefault("'ACTIVE'")
     private CartStatus status = CartStatus.ACTIVE;
@@ -47,8 +52,11 @@ public class Cart {
         lines.add(new CartLine(productId, unitPrice, quantity));
     }
 
-    /// Rejects the check-out of a cart without lines, or of a cart with a line the stock does not cover.
+    /// Rejects the check-out of a cart that is not ACTIVE, a cart without lines, or of a cart with a line the stock does not cover.
     public void checkOut(StockAvailability stockAvailability) {
+        if (status != CartStatus.ACTIVE) {
+            throw new CheckOutRejectedException("이미 주문으로 전환된 장바구니는 다시 전환할 수 없습니다");
+        }
         if (lines.isEmpty()) {
             throw new CheckOutRejectedException("라인이 없는 장바구니는 주문으로 전환할 수 없습니다");
         }

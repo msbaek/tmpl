@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Conflict","status":409,"detail":"이미 주문으로 전환된 장바구니는 다시 전환할 수 없습니다","instance":"/carts/{cartId}/checkout"}

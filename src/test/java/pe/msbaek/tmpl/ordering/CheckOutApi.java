@@ -67,11 +67,7 @@ public class CheckOutApi {
 
     /// Saves a cart with the given lines and status through the repository port and returns its id.
     public long seedCart(List<SeedLine> lines, String status) {
-        if (!CartStatus.ACTIVE.name().equals(status)) {
-            throw new UnsupportedOperationException("RGB item 6: Cart status ORDER_CREATED seed");
-        }
-        // The status is the default of a new cart (the scenario asserts it afterwards).
-        CartBuilder builder = CartBuilder.aCart();
+        CartBuilder builder = CartBuilder.aCart().withStatus(CartStatus.valueOf(status));
         for (SeedLine line : lines) {
             builder.withProductLine(line.productId(), line.quantity());
         }

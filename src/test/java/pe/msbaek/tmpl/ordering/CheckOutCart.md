@@ -563,7 +563,7 @@ Feature: 장바구니 주문 전환
 - [x] 3. [G] C4b — 빈 장바구니는 409로 거부한다 — Red 예상. 가정: endpoint가 장바구니를 조회만 하고 `Cart`에 상태가 없다. Then의 "장바구니는 ACTIVE 상태다"가 상태를 읽으므로 상태 읽기가 없어 Red가 성립한다. 새 구성 요소: `Cart`의 상태(필드와 컬럼, 값은 `ACTIVE`), 라인 없음 판정, 409 거부 예외와 handler, Driver의 빈 장바구니 시드와 상태 읽기, `sql/carts.sql`·`cart-with-line.sql`의 컬럼 갱신. "주문은 생성되지 않는다"는 테스트 쪽 `JdbcTemplate`이 `orders`를 읽는다. 테이블이 없으면 조회가 실패하므로 최소 `Order` 엔티티(테이블 `orders`, 식별자와 장바구니 ID)도 이 항목의 새 구성 요소다.
 - [x] 4. [U] 새 장바구니의 상태는 `ACTIVE`다 (규칙 25) — Green 예상. 가정: 항목 3의 Green이 상태 필드의 기본값을 `ACTIVE`로 둔다. 새 구성 요소 없음.
 - [x] 5. [G] 예제 7 — 전환 시점에 재고가 부족하면 전환을 거부한다 — Red 예상. 가정: 항목 3의 endpoint는 빈 장바구니만 거부하고 재고를 조회하지 않는다. 새 구성 요소: stock의 `Product`, `ProductRepository` 포트와 JPA 어댑터와 Spring Data 인터페이스, in-memory 어댑터, Driver의 재고 시드와 읽기, stock이 수행하는 재고 확인(첫 라인의 `수량 > 재고`)과 ordering이 그 결과로 거부하는 409.
-- [ ] 6. [G] C4a — 이미 `ORDER_CREATED`인 장바구니는 409로 거부한다 — Red 예상. 가정: `Cart`의 상태 값은 `ACTIVE` 하나뿐이다. 새 구성 요소: 상태 값 `ORDER_CREATED`, 조건 3 판정(상태가 `ACTIVE`가 아니면 거부), Driver의 상태 시드. 재고는 10이라 조건 2는 통과한다.
+- [x] 6. [G] C4a — 이미 `ORDER_CREATED`인 장바구니는 409로 거부한다 — Red 예상. 가정: `Cart`의 상태 값은 `ACTIVE` 하나뿐이다. 새 구성 요소: 상태 값 `ORDER_CREATED`, 조건 3 판정(상태가 `ACTIVE`가 아니면 거부), Driver의 상태 시드. 재고는 10이라 조건 2는 통과한다.
 - [ ] 7. [G] C6 — 전환된 장바구니의 합계 계산은 장바구니 상태를 변경하지 않는다 — Green 예상. 가정: `Cart.total`은 상태를 읽지 않고 변경하지 않는다. 새 구성 요소 없음. 항목 6의 상태 시드가 `ORDER_CREATED` 장바구니를 만든다. 테스트(와 `.feature`의 `@pending` 해제)만 커밋한다.
 - [ ] 8. [U] 재고 3에 수량 4는 재고 확인을 통과하지 못한다 (규칙 2의 조건 2에서 도출) — Green 예상. 가정: 항목 5의 stock 재고 확인이 `수량 > 재고`다. 새 구성 요소 없음. 수량 = 재고(통과)의 경계는 항목 20(C1)이 검증한다.
 - [ ] 9. [U] 재고 1에서 수량 2의 차감은 거절되고 재고는 1이다 (예제 C2의 수치, 규칙 19) — Red 예상. 가정: `Product`에 차감이 없다. 새 구성 요소: `Product`의 차감(재고보다 큰 수량의 거절).
@@ -690,7 +690,17 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 둘 이상의 aggregate를 조율하는 위치: 전환 조건(규칙 2)의 판정은 `Cart.checkOut(StockAvailability)`에 있다. Controller는 조회와 `cart.checkOut` 호출만 한다.
 - Blue: 정리할 대상이 없다. 메인 세션이 diff로 판단했다.
 
+### 4.6 예제 C4a — 이미 전환된 장바구니 (항목 6)
+
+- Red: C4a의 `@pending`을 해제하고 `CartBuilder.withStatus`와 Driver의 상태 시드를 채웠다. 실패 메시지는 `No enum constant ...CartStatus.ORDER_CREATED`다.
+- Green: `CartStatus.ORDER_CREATED`를 추가하고 `Cart.checkOut`이 상태가 `ACTIVE`가 아니면 거부한다. 확인 순서는 상태, 라인 없음, 재고 부족이다(`## 미확정` 1은 순서를 정하지 않는다. 읽기 쉬운 순서를 택했다).
+- 상태 전이와 주문 생성은 넣지 않았다(항목 17).
+- 환경 문제: Hibernate가 `@Enumerated(STRING)`을 MySQL의 `enum('ACTIVE')` 컬럼으로 만들었고, `ddl-auto: update`는 기존 enum 컬럼에 값을 추가하지 않는다. 그래서 이미 만들어진 로컬 DB에서 `Data truncated for column 'status'`가 발생했다. Green 에이전트가 로컬 docker DB에 `ALTER TABLE cart MODIFY status ENUM('ACTIVE','ORDER_CREATED') ...`를 직접 실행했다(지시 범위 밖의 조치).
+- 근본 수정: 상태 필드에 `@JdbcTypeCode(SqlTypes.VARCHAR)`를 추가했다. 새로 만드는 스키마는 VARCHAR 컬럼이 되어 enum 값 추가가 스키마 변경을 요구하지 않는다. 새 컬럼이 실제로 VARCHAR로 생성되는지는 `Order`의 상태 컬럼이 추가되는 항목 13에서 확인한다.
+- Blue: 그 외 정리할 대상이 없다. 메인 세션이 diff로 판단했다.
+
 ## 배움 로그
 
 - 2026-12-20, 항목 3: `sql/carts.sql`과 `cart-with-line.sql`을 갱신하지 않았다. 테스트 목록은 상태 컬럼 추가와 같은 커밋에서 갱신한다고 적었지만, 컬럼 기본값(`ACTIVE`) 때문에 상태 컬럼이 없는 insert가 그대로 동작한다. 규칙 변경 없음.
 - 2026-12-20, 항목 5: 재고 확인이 모든 라인을 순회하는 루프로 구현됐다(첫 라인만 다루는 코드보다 단순하다). 테스트 목록은 항목 11(C5)을 Red 예상으로 적었지만 Green 예상이 된다. 규칙 변경 없음.
+- 2026-12-20, 항목 6: `@Enumerated(STRING)`은 MySQL에서 native enum 컬럼이 된다. `ddl-auto: update`는 enum 값 추가를 반영하지 않는다. 상태 필드는 `@JdbcTypeCode(SqlTypes.VARCHAR)`로 매핑한다. 규칙 변경 없음.

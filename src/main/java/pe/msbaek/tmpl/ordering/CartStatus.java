@@ -1,5 +1,6 @@
 package pe.msbaek.tmpl.ordering;
 
 public enum CartStatus {
-    ACTIVE
+    ACTIVE,
+    ORDER_CREATED
 }
