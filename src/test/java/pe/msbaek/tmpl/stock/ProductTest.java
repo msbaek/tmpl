@@ -1,6 +1,7 @@
 package pe.msbaek.tmpl.stock;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test;
 ///
 /// Test list (degenerate -> general)
 /// - [x] 재고 3에 수량 4는 재고 확인을 통과하지 못한다
+/// - [x] 재고 1에서 수량 2의 차감은 거절되고 재고는 1이다
 class ProductTest {
 
     @Test
@@ -21,5 +23,17 @@ class ProductTest {
         Product product = new Product(1L, 3);
 
         assertThat(product.isShortFor(4)).isTrue();
+    }
+
+    @Test
+    @DisplayName("재고 1에서 수량 2의 차감은 거절되고 재고는 1이다")
+    void rejectsDeductionOfMoreThanStock() {
+        // The figures of example C2. The product itself keeps the stock from going negative (rule 19),
+        // whatever the caller checked beforehand.
+        Product product = new Product(1L, 1);
+
+        assertThatThrownBy(() -> product.deduct(2)).isInstanceOf(InsufficientStockException.class);
+
+        assertThat(product.getStock()).isEqualTo(1);
     }
 }
