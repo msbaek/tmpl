@@ -45,7 +45,8 @@ public class CartTotalApi {
     }
 
     /// The three result values of rule 8, read from the response body.
-    public record CartTotal(long itemsTotal, long shippingFee, long paymentAmount) {
+    /// Not named CartTotal, which is the production record in this package.
+    public record TotalInResponse(long itemsTotal, long shippingFee, long paymentAmount) {
     }
 
     /// Saves a cart with the given lines through the repository port and returns its id.
@@ -87,9 +88,9 @@ public class CartTotalApi {
     }
 
     /// Reads the three result values from a successful response. The JSON field names live here and nowhere else.
-    public CartTotal totalOf(ApiResponse response) throws Exception {
+    public TotalInResponse totalOf(ApiResponse response) throws Exception {
         JsonNode json = JSON.readTree(response.body());
-        return new CartTotal(
+        return new TotalInResponse(
                 json.get("itemsTotal").asLong(),
                 json.get("shippingFee").asLong(),
                 json.get("paymentAmount").asLong());
