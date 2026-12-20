@@ -26,12 +26,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 ///
 /// Test list (degenerate -> general)
 /// - [x] stock에 없는 상품이 있는 장바구니는 재고 0으로 보고 409로 거부한다
+/// - [x] 라인이 둘인 주문의 차감은 두 상품을 모두 라인 수량만큼 차감하고 주문을 CONFIRMED로 한다
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 class CheckOutApiTest {
 
     private static final long PRODUCT_NOT_IN_STOCK = 320_001L;
+    private static final long TWO_LINES_PRODUCT_A = 320_011L;
+    private static final long TWO_LINES_PRODUCT_B = 320_012L;
 
     @Autowired
     MockMvc mockMvc;
@@ -72,5 +75,25 @@ class CheckOutApiTest {
         assertThat(response.status()).isEqualTo(409);
         assertThat(api.orderCountOf(cartId)).isZero();
         assertThat(api.cartStatusOf(cartId)).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    @DisplayName("라인이 둘인 주문의 차감은 두 상품을 모두 라인 수량만큼 차감하고 주문을 CONFIRMED로 한다")
+    void deductsEveryLineOfOrder() {
+        // Figures: A 2 of 10 -> 8 is example 6b, B 3 of 3 -> 0 is example C1.
+        CheckOutApi api = checkOutApi();
+        long cartId = api.seedCart(List.of(
+                new CheckOutApi.SeedLine(TWO_LINES_PRODUCT_A, 2),
+                new CheckOutApi.SeedLine(TWO_LINES_PRODUCT_B, 3)), "ORDER_CREATED");
+        api.seedOrderFromCart(cartId, "CREATED");
+        api.seedStock(TWO_LINES_PRODUCT_A, 10);
+        api.seedStock(TWO_LINES_PRODUCT_B, 3);
+
+        // The driver publishes the order-created event in a transaction; the production listener deducts.
+        api.processStockDeduction(cartId);
+
+        assertThat(api.stockOf(TWO_LINES_PRODUCT_A)).isEqualTo(8);
+        assertThat(api.stockOf(TWO_LINES_PRODUCT_B)).isZero();
+        assertThat(api.orderStatusOf(cartId)).isEqualTo("CONFIRMED");
     }
 }
