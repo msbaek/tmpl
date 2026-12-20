@@ -38,6 +38,9 @@ public class Cart {
 
     /// Calculates the total for the given coupon and mileage amounts (0 when the request omits them).
     /// An empty cart costs nothing, shipping included.
+    /// An amount that does not fit in a long fails with ArithmeticException instead of a wrong amount.
+    /// The subtractions cannot overflow: every operand is 0 or more once the sums are exact and the
+    /// controller has rejected negative request values.
     public CartTotal total(long coupon, long mileage) {
         if (lines.isEmpty()) {
             return new CartTotal(0, 0, 0);
@@ -56,7 +59,7 @@ public class Cart {
         // mileage beyond the shipping fee is not used.
         long shippingFeeBalance = deductWithFloor(SHIPPING_FEE, leftoverMileage);
 
-        return new CartTotal(itemsTotal, shippingFeeBalance, itemsBalance + shippingFeeBalance);
+        return new CartTotal(itemsTotal, shippingFeeBalance, Math.addExact(itemsBalance, shippingFeeBalance));
     }
 
     private long deductWithFloor(long amount, long deduction) {
