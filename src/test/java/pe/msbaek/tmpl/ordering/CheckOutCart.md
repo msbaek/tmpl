@@ -580,7 +580,7 @@ Feature: 장바구니 주문 전환
 
 전환 성공 (ordering 트랜잭션)
 
-- [ ] 17. [U] 전환 직후의 중간 상태 — 별도 트랜잭션에서 읽은 값이 주문 `CREATED`, 장바구니 `ORDER_CREATED`, 상품 A 재고 10이다 (예제 6a, 규칙 7·8·3) — Red 예상. 가정: 전환 endpoint는 거부만 한다. 새 구성 요소: `Cart`의 `ACTIVE` → `ORDER_CREATED` 전이, 항목 12의 `Order` 생성 호출, 전환 처리(주문 저장 + 상태 전이 + 커밋 + 이벤트 발행), endpoint의 성공 경로 연결(응답은 201). 테스트용 listener가 `AFTER_COMMIT`에서 차감 listener보다 먼저(`@Order`) `REQUIRES_NEW`로 값을 읽어 기록하고, 테스트 메서드가 기록한 값을 단언한다.
+- [x] 17. [U] 전환 직후의 중간 상태 — 별도 트랜잭션에서 읽은 값이 주문 `CREATED`, 장바구니 `ORDER_CREATED`, 상품 A 재고 10이다 (예제 6a, 규칙 7·8·3) — Red 예상. 가정: 전환 endpoint는 거부만 한다. 새 구성 요소: `Cart`의 `ACTIVE` → `ORDER_CREATED` 전이, 항목 12의 `Order` 생성 호출, 전환 처리(주문 저장 + 상태 전이 + 커밋 + 이벤트 발행), endpoint의 성공 경로 연결(응답은 201). 테스트용 listener가 `AFTER_COMMIT`에서 차감 listener보다 먼저(`@Order`) `REQUIRES_NEW`로 값을 읽어 기록하고, 테스트 메서드가 기록한 값을 단언한다.
 - [ ] 18. [G] 6a→6b — 전환 요청 하나에서 주문 생성과 재고 차감이 이어진다 — Red 예상. 가정: 항목 17의 응답은 201뿐이고 본문이 없다. 새 구성 요소: 차감 listener가 끝난 뒤의 주문 재조회와 응답 본문(주문 상태. 주문 식별자는 항목 19가 요구한다), Controller 메서드 전체의 트랜잭션 제거(트랜잭션 경계 결정 지점), Driver의 응답 읽기. 이 항목이 Outline 1의 첫 블록을 해제한다. 6b와 결과가 같은 단계적 시나리오다.
 - [ ] 19. [U] 전환 성공 응답은 201이고 본문은 주문 식별자를 가진다 (규칙 20, raw body 승인) — Red 예상. 가정: 항목 18의 Green이 주문 상태만 응답한다. 새 구성 요소: 응답의 주문 식별자.
 - [ ] 20. [G] C1 — 요청 수량이 재고와 같으면 전환하고 차감 후 재고는 0이다 — Green 예상. 가정: 항목 5·18의 Green이 `수량 > 재고`로 판정하고 차감은 `재고 − 수량`이다. 새 구성 요소 없음. 이 항목이 Outline 1을 합친다. 테스트만 커밋한다.
@@ -776,6 +776,16 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 거절을 예외로 받아 처리하던 `try/catch`는 제거했다. 사전 확인 뒤에는 `Product.deduct`가 거절하지 않는다. `Product.deduct`의 자체 거절(규칙 19)은 유지한다.
 - DB의 라인 로드 순서는 보장되지 않는다. 순서와 무관한 결정적 확인은 항목 28이 한다.
 - Blue: 정리할 대상이 없다. 메인 세션이 직접 수행하고 diff로 판단했다.
+
+### 4.17 전환 직후의 중간 상태 (항목 17)
+
+- Red: `CheckOutApiTest.intermediateStateAfterConversionCommit`(`local` profile). 테스트용 listener `IntermediateStateObserver`가 `OrderCreated`를 `AFTER_COMMIT`에서 받아 `REQUIRES_NEW` 트랜잭션으로 주문 상태, 장바구니 상태, 재고를 읽어 기록한다. `@Order(HIGHEST_PRECEDENCE)`로 프로덕션 차감 listener보다 먼저 실행된다. 단언은 테스트 메서드가 한다. listener는 nested `@TestConfiguration`의 bean이라 이 테스트 클래스의 context에만 있고, `arm`을 호출해야 동작한다.
+- 실패 메시지는 "observation ... Expecting actual not to be null"이다(endpoint가 이벤트를 발행하지 않았다).
+- Green: `Cart.checkOut`이 거부 조건을 통과하면 상태를 `ORDER_CREATED`로 바꾸고 `Order.from(this)`를 반환한다. `CheckOutController`가 한 트랜잭션에서 주문과 장바구니를 저장하고 `order.created()`를 발행한다. 응답은 201이다.
+- 실행으로 확인한 Spring 동작: 메서드의 `@Order`가 `@TransactionalEventListener`의 실행 순서를 정한다(관찰한 재고가 10이다). `REQUIRES_NEW`의 읽기가 커밋된 주문과 장바구니를 읽는다.
+- 탐지 확인: 프로덕션 차감 listener를 `BEFORE_COMMIT`으로 바꾸면 이 테스트가 `expected: 10 but was: 8`로 실패한다(주입 후 원복).
+- 이 시점의 트랜잭션은 Controller 메서드 전체다. 응답에 차감 결과를 넣는 항목 18이 경계를 다시 정한다.
+- Blue: `CheckOutController`의 import 순서를 정렬했다. 메인 세션이 Green을 직접 수행하고 diff로 판단했다.
 
 ## 배움 로그
 

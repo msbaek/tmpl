@@ -47,8 +47,9 @@ public class Cart {
         lines.add(new CartLine(productId, unitPrice, quantity));
     }
 
-    /// Rejects the check-out of a cart that is not ACTIVE, a cart without lines, or of a cart with a line the stock does not cover.
-    public void checkOut(StockAvailability stockAvailability) {
+    /// Converts this cart into an order: the cart becomes ORDER_CREATED and the order copies its lines.
+    /// Rejects a cart that is not ACTIVE, a cart without lines, and a cart with a line the stock does not cover.
+    public Order checkOut(StockAvailability stockAvailability) {
         if (status != CartStatus.ACTIVE) {
             throw new CheckOutRejectedException("이미 주문으로 전환된 장바구니는 다시 전환할 수 없습니다");
         }
@@ -60,6 +61,8 @@ public class Cart {
                 throw new CheckOutRejectedException("재고가 부족한 상품이 있어 주문으로 전환할 수 없습니다");
             }
         }
+        status = CartStatus.ORDER_CREATED;
+        return Order.from(this);
     }
 
     /// Calculates the total for the given coupon and mileage amounts (0 when the request omits them).
