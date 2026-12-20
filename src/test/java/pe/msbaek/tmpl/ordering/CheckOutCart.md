@@ -595,7 +595,7 @@ Feature: 장바구니 주문 전환
 
 원자성 확인 (실패 주입, 실제 DB)
 
-- [ ] 26. [U] 주문 저장이 실패하면 전환은 실패하고 장바구니는 `ACTIVE`, 이 장바구니의 주문은 없다 (규칙 3, 입력은 예제 6a) — Green 예상. 가정: 항목 18의 Green이 정한 ordering 트랜잭션이 주문 저장과 상태 전이를 함께 가진다. 새 구성 요소: `OrderRepository` decorator(저장 실패 주입, 해당 테스트에서만 켠다). 장바구니를 먼저 커밋하는 구현이면 Red다. 호출 대상인 ordering 트랜잭션 단위가 항목 18에서 정해지므로 항목 18 뒤에 실행한다. 번호를 유지하려고 끝에 두었다.
+- [x] 26. [U] 주문 저장이 실패하면 전환은 실패하고 장바구니는 `ACTIVE`, 이 장바구니의 주문은 없다 (규칙 3, 입력은 예제 6a) — Green 예상. 가정: 항목 18의 Green이 정한 ordering 트랜잭션이 주문 저장과 상태 전이를 함께 가진다. 새 구성 요소: `OrderRepository` decorator(저장 실패 주입, 해당 테스트에서만 켠다). 장바구니를 먼저 커밋하는 구현이면 Red다. 호출 대상인 ordering 트랜잭션 단위가 항목 18에서 정해지므로 항목 18 뒤에 실행한다. 번호를 유지하려고 끝에 두었다.
 - [ ] 27. [U] 라인 순서가 A(충분), B(부족)인 장바구니의 전환은 409로 거부된다 (예제 C5의 수치, 규칙 12) — Green 예상. 가정: 항목 11의 Green이 모든 라인을 확인한다. 새 구성 요소: 전환의 in-memory API 테스트(`inMemory` profile), `ProductBuilder` 또는 in-memory 재고 시드. 항목 11이 로드 순서 때문에 Green이었고 구현이 첫 라인만 확인하면 Red다. 항목 11 뒤에 실행한다.
 - [ ] 28. [U] 라인 순서가 A(충분), B(부족)인 주문의 차감은 거절되고 상품 A의 재고는 10이다 (예제 C3의 수치, 규칙 16) — Green 예상. 가정: 항목 16의 Green이 전부 확인한 뒤 전부 차감한다. 새 구성 요소 없음(in-memory `ProductRepository`는 항목 5에서 추가됐다). 항목 16이 로드 순서 때문에 Green이었고 구현이 앞 라인의 차감을 남기면 Red다. 항목 16 뒤에 실행한다.
 
@@ -847,6 +847,13 @@ mid 기어의 사이클별 사용자 검토는 메인 세션의 diff 검토로 �
 - 결과 이벤트가 stock 트랜잭션 밖에서 발행되므로 `OrderStockResultListener`를 `@TransactionalEventListener`에서 `@EventListener`로 바꿨다. 각 메서드는 ordering의 `REQUIRES_NEW` 트랜잭션이다(규칙 24는 유지된다).
 - `StockDeduction`은 모든 라인을 확인한 뒤 차감하는 순서를 유지한다. 롤백이 없는 in-memory 어댑터에서도 거절이 재고를 변경하지 않는다(항목 28이 확인한다).
 - Blue: `OrderStockResultListener`의 클래스 주석을 고쳤다. 메인 세션이 직접 수행했다.
+
+### 4.26 주문 저장 실패의 원자성 (항목 26, Green 예상)
+
+- 테스트: `CartCheckOutAtomicityTest`(`local` profile). 포트 `OrderRepository`의 테스트용 decorator `FailingOrderSave`가 다음 저장 한 번을 실패시킨다. `CartCheckOut.checkOut`을 직접 호출한다. 단언은 전환 실패, 장바구니 `ACTIVE`, 주문 없음, 재고 10이다(입력은 예제 6a).
+- 결과: 프로덕션 변경 없이 통과했다. 예상과 같았다.
+- 탐지 확인: 장바구니를 먼저 저장하고 `@Transactional`을 제거하면 `expected: "ACTIVE" but was: "ORDER_CREATED"`로 실패한다(주입 후 원복).
+- 메인 세션이 직접 작성했다.
 
 ## 배움 로그
 
