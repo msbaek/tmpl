@@ -49,16 +49,19 @@ public class PlaceOrder {
         boolean isVipCustomer = customer.orderHistory().size() > VIP_PAST_ORDERS_THRESHOLD;
         int discountRate = isVipCustomer ? VIP_DISCOUNT_RATE : 0;
 
-        // stock check and price calculation
+        // stock check
         List<OrderItem> validItems = new ArrayList<>();
-        long itemsAmount = 0;
         for (OrderItem item : order.getItems()) {
             // Only the items the stock covers are placed; the others are left out of the order amount.
             if (!inventoryService.hasStock(item.product().id(), item.quantity())) {
                 continue;
             }
             validItems.add(item);
+        }
 
+        // price calculation
+        long itemsAmount = 0;
+        for (OrderItem item : validItems) {
             long basePrice = item.product().price() * item.quantity();
 
             // Bulk electronics discount: 10% off when more than 2 of the product are ordered.
