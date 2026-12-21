@@ -39,8 +39,8 @@ public class PlaceOrder {
         String trackingNumber = null;
         LocalDateTime orderDate;
 
-        validateOrder(order);
-        checkCustomer(customer);
+        if (order == null) throw new IllegalArgumentException("주문이 null입니다");
+        if (customer == null) throw new IllegalArgumentException("고객이 null입니다");
 
         customerEmail = customer.email();
         orderDate = LocalDateTime.now(clock);
@@ -76,7 +76,7 @@ public class PlaceOrder {
             shippingCost = 10000;
         }
 
-        order.setTotalAmount(calculateDiscount(totalAmount, discountRate) + shippingCost);
+        order.setTotalAmount(totalAmount * (100 - discountRate) / 100 + shippingCost);
         order.setStatus(OrderStatus.CONFIRMED);
         order.setOrderDate(orderDate);
 
@@ -89,31 +89,11 @@ public class PlaceOrder {
         trackingNumber = shippingService.createShipment(order, customer.address());
 
         // send email
-        sendEmail(customerEmail, order);
+        emailService.send(customerEmail, "주문이 확정되었습니다: " + order.getId());
 
         // logging
-        logOrder(order, customer);
+        log.info("Order placed: {} for {}", order.getId(), customer.name());
 
         return new PlaceOrderResult(true, trackingNumber);
-    }
-
-    private void validateOrder(Order order) {
-        if (order == null) throw new IllegalArgumentException("주문이 null입니다");
-    }
-
-    private void checkCustomer(Customer customer) {
-        if (customer == null) throw new IllegalArgumentException("고객이 null입니다");
-    }
-
-    private long calculateDiscount(long amount, int discountRate) {
-        return amount * (100 - discountRate) / 100;
-    }
-
-    private void sendEmail(String email, Order order) {
-        emailService.send(email, "주문이 확정되었습니다: " + order.getId());
-    }
-
-    private void logOrder(Order order, Customer customer) {
-        log.info("Order placed: {} for {}", order.getId(), customer.name());
     }
 }
