@@ -14,9 +14,6 @@ public class PlaceOrder {
 
     private static final Logger log = LoggerFactory.getLogger(PlaceOrder.class);
 
-    private static final int VIP_PAST_ORDERS_THRESHOLD = 10;
-    private static final int VIP_DISCOUNT_RATE = 15;
-
     private static final String ELECTRONICS = "ELECTRONICS";
     private static final int BULK_ELECTRONICS_QUANTITY_THRESHOLD = 2;
     private static final int BULK_ELECTRONICS_DISCOUNT_RATE = 10;
@@ -46,14 +43,14 @@ public class PlaceOrder {
         if (order == null) throw new IllegalArgumentException("주문이 null입니다");
         if (customer == null) throw new IllegalArgumentException("고객이 null입니다");
 
-        boolean isVipCustomer = isVip(customer);
+        boolean isVipCustomer = customer.isVip();
         List<OrderItem> validItems = itemsInStock(order);
         long itemsAmount = itemsAmountOf(validItems, isVipCustomer);
         // The shipping cost is decided by the items amount before the customer discount.
         long shippingCost = shippingCostOf(itemsAmount, customer.address());
 
         // The customer discount applies to the items amount only, not to the shipping cost.
-        long discountedItemsAmount = itemsAmount * (100 - discountRateOf(customer)) / 100;
+        long discountedItemsAmount = itemsAmount * (100 - customer.discountRate()) / 100;
         order.setTotalAmount(discountedItemsAmount + shippingCost);
         order.setStatus(OrderStatus.CONFIRMED);
         order.setOrderDate(LocalDateTime.now(clock));
@@ -68,14 +65,6 @@ public class PlaceOrder {
         log.info("Order placed: {} for {}", order.getId(), customer.name());
 
         return new PlaceOrderResult(true, trackingNumber);
-    }
-
-    private boolean isVip(Customer customer) {
-        return customer.orderHistory().size() > VIP_PAST_ORDERS_THRESHOLD;
-    }
-
-    private int discountRateOf(Customer customer) {
-        return isVip(customer) ? VIP_DISCOUNT_RATE : 0;
     }
 
     /// Only the items the stock covers are placed; the others are left out of the order amount.
