@@ -37,6 +37,10 @@ public class PlaceOrder {
         if (customer.orderHistory().size() > 10) {
             isVipCustomer = true;
         }
+        int discountRate = 0;
+        if (isVipCustomer) {
+            discountRate = 15;
+        }
 
         // stock check and price calculation
         List<OrderItem> validItems = new ArrayList<>();
@@ -54,11 +58,6 @@ public class PlaceOrder {
                 itemPrice = itemPrice * 95 / 100;
             }
             totalAmount += itemPrice;
-        }
-
-        int discountRate = 0;
-        if (isVipCustomer) {
-            discountRate = 15;
         }
 
         long shippingCost;
