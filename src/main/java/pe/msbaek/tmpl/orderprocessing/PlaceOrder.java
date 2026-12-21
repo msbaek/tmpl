@@ -51,17 +51,18 @@ public class PlaceOrder {
 
         // stock check and price calculation
         for (OrderItem item : order.getItems()) {
-            if (inventoryService.hasStock(item.product().id(), item.quantity())) {
-                validItems.add(item);
-                long itemPrice = item.product().price() * item.quantity();
-                if (item.product().category().equals("ELECTRONICS") && item.quantity() > 2) {
-                    itemPrice = itemPrice * 90 / 100;
-                }
-                if (item.product().onSale() && !isVipCustomer) {
-                    itemPrice = itemPrice * 95 / 100;
-                }
-                totalAmount += itemPrice;
+            if (!inventoryService.hasStock(item.product().id(), item.quantity())) {
+                continue;
             }
+            validItems.add(item);
+            long itemPrice = item.product().price() * item.quantity();
+            if (item.product().category().equals("ELECTRONICS") && item.quantity() > 2) {
+                itemPrice = itemPrice * 90 / 100;
+            }
+            if (item.product().onSale() && !isVipCustomer) {
+                itemPrice = itemPrice * 95 / 100;
+            }
+            totalAmount += itemPrice;
         }
 
         if (isVipCustomer) {
@@ -81,19 +82,19 @@ public class PlaceOrder {
 
         PaymentResult paymentResult = paymentService.processPayment(customer.paymentMethod(), order.getTotalAmount());
 
-        if (paymentResult.success()) {
-            trackingNumber = shippingService.createShipment(order, customer.address());
-
-            // send email
-            sendEmail(customerEmail, order);
-
-            // logging
-            logOrder(order, customer);
-
-            return new PlaceOrderResult(true, trackingNumber);
-        } else {
+        if (!paymentResult.success()) {
             return new PlaceOrderResult(false, "결제에 실패했습니다");
         }
+
+        trackingNumber = shippingService.createShipment(order, customer.address());
+
+        // send email
+        sendEmail(customerEmail, order);
+
+        // logging
+        logOrder(order, customer);
+
+        return new PlaceOrderResult(true, trackingNumber);
     }
 
     private void validateOrder(Order order) {
