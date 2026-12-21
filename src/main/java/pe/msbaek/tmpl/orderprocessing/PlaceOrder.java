@@ -30,26 +30,17 @@ public class PlaceOrder {
     }
 
     public PlaceOrderResult place(Order order, Customer customer) {
-        long totalAmount = 0;
-        boolean isVipCustomer = false;
-        String customerEmail;
-        List<OrderItem> validItems = new ArrayList<>();
-        int discountRate = 0;
-        long shippingCost = 0;
-        String trackingNumber = null;
-        LocalDateTime orderDate;
-
         if (order == null) throw new IllegalArgumentException("주문이 null입니다");
         if (customer == null) throw new IllegalArgumentException("고객이 null입니다");
 
-        customerEmail = customer.email();
-        orderDate = LocalDateTime.now(clock);
-
+        boolean isVipCustomer = false;
         if (customer.orderHistory().size() > 10) {
             isVipCustomer = true;
         }
 
         // stock check and price calculation
+        List<OrderItem> validItems = new ArrayList<>();
+        long totalAmount = 0;
         for (OrderItem item : order.getItems()) {
             if (!inventoryService.hasStock(item.product().id(), item.quantity())) {
                 continue;
@@ -65,10 +56,12 @@ public class PlaceOrder {
             totalAmount += itemPrice;
         }
 
+        int discountRate = 0;
         if (isVipCustomer) {
             discountRate = 15;
         }
 
+        long shippingCost;
         if (totalAmount > 100000 && customer.address().country().equals("KOREA")
                 && !customer.address().city().equals("SEOUL") && validItems.size() > 0) {
             shippingCost = 0;
@@ -78,6 +71,7 @@ public class PlaceOrder {
 
         order.setTotalAmount(totalAmount * (100 - discountRate) / 100 + shippingCost);
         order.setStatus(OrderStatus.CONFIRMED);
+        LocalDateTime orderDate = LocalDateTime.now(clock);
         order.setOrderDate(orderDate);
 
         PaymentResult paymentResult = paymentService.processPayment(customer.paymentMethod(), order.getTotalAmount());
@@ -86,9 +80,10 @@ public class PlaceOrder {
             return new PlaceOrderResult(false, "결제에 실패했습니다");
         }
 
-        trackingNumber = shippingService.createShipment(order, customer.address());
+        String trackingNumber = shippingService.createShipment(order, customer.address());
 
         // send email
+        String customerEmail = customer.email();
         emailService.send(customerEmail, "주문이 확정되었습니다: " + order.getId());
 
         // logging
