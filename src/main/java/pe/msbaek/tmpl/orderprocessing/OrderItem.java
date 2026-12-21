@@ -8,6 +8,10 @@ public record OrderItem(Product product, int quantity) {
     private static final int BULK_ELECTRONICS_DISCOUNT_RATE = 10;
     private static final int SALE_DISCOUNT_RATE = 5;
 
+    public RequiredStock requiredStock() {
+        return new RequiredStock(product.id(), quantity);
+    }
+
     /// The price of this item after the item discounts, for a VIP or a non-VIP customer.
     public long price(boolean vipCustomer) {
         long basePrice = product.price() * quantity;

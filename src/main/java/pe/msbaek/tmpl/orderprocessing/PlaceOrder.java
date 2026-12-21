@@ -3,7 +3,9 @@ package pe.msbaek.tmpl.orderprocessing;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,8 +35,10 @@ public class PlaceOrder {
         if (order == null) throw new IllegalArgumentException("주문이 null입니다");
         if (customer == null) throw new IllegalArgumentException("고객이 null입니다");
 
+        Set<RequiredStock> coveredStocks = stocksCoveredByInventory(order);
+
         boolean isVipCustomer = customer.isVip();
-        List<OrderItem> validItems = itemsInStock(order);
+        List<OrderItem> validItems = itemsCoveredBy(coveredStocks, order);
         long itemsAmount = itemsAmountOf(validItems, isVipCustomer);
         // The shipping cost is decided by the items amount before the customer discount.
         long shippingCost = customer.shippingCostFor(itemsAmount);
@@ -57,11 +61,22 @@ public class PlaceOrder {
         return new PlaceOrderResult(true, trackingNumber);
     }
 
+    private Set<RequiredStock> stocksCoveredByInventory(Order order) {
+        Set<RequiredStock> coveredStocks = new HashSet<>();
+        for (OrderItem item : order.getItems()) {
+            RequiredStock stock = item.requiredStock();
+            if (inventoryService.hasStock(stock.productId(), stock.quantity())) {
+                coveredStocks.add(stock);
+            }
+        }
+        return coveredStocks;
+    }
+
     /// Only the items the stock covers are placed; the others are left out of the order amount.
-    private List<OrderItem> itemsInStock(Order order) {
+    private List<OrderItem> itemsCoveredBy(Set<RequiredStock> coveredStocks, Order order) {
         List<OrderItem> validItems = new ArrayList<>();
         for (OrderItem item : order.getItems()) {
-            if (!inventoryService.hasStock(item.product().id(), item.quantity())) {
+            if (!coveredStocks.contains(item.requiredStock())) {
                 continue;
             }
             validItems.add(item);
