@@ -10,7 +10,7 @@ import lombok.Setter;
 public class Order {
 
     private final long id;
-    private final List<OrderItem> items;
+    private final OrderItems items;
 
     @Setter
     private long totalAmount;
@@ -23,6 +23,6 @@ public class Order {
 
     public Order(long id, List<OrderItem> items) {
         this.id = id;
-        this.items = items;
+        this.items = new OrderItems(items);
     }
 }

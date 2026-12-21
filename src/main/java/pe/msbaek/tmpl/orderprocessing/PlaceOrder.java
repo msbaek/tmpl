@@ -2,10 +2,8 @@ package pe.msbaek.tmpl.orderprocessing;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,9 +35,8 @@ public class PlaceOrder {
 
         Set<RequiredStock> coveredStocks = stocksCoveredByInventory(order);
 
-        boolean isVipCustomer = customer.isVip();
-        List<OrderItem> validItems = itemsCoveredBy(coveredStocks, order);
-        long itemsAmount = itemsAmountOf(validItems, isVipCustomer);
+        // Only the items the stock covers are placed; the others are left out of the order amount.
+        long itemsAmount = order.getItems().coveredBy(coveredStocks).amount(customer.isVip());
         // The shipping cost is decided by the items amount before the customer discount.
         long shippingCost = customer.shippingCostFor(itemsAmount);
 
@@ -62,33 +59,8 @@ public class PlaceOrder {
     }
 
     private Set<RequiredStock> stocksCoveredByInventory(Order order) {
-        Set<RequiredStock> coveredStocks = new HashSet<>();
-        for (OrderItem item : order.getItems()) {
-            RequiredStock stock = item.requiredStock();
-            if (inventoryService.hasStock(stock.productId(), stock.quantity())) {
-                coveredStocks.add(stock);
-            }
-        }
-        return coveredStocks;
-    }
-
-    /// Only the items the stock covers are placed; the others are left out of the order amount.
-    private List<OrderItem> itemsCoveredBy(Set<RequiredStock> coveredStocks, Order order) {
-        List<OrderItem> validItems = new ArrayList<>();
-        for (OrderItem item : order.getItems()) {
-            if (!coveredStocks.contains(item.requiredStock())) {
-                continue;
-            }
-            validItems.add(item);
-        }
-        return validItems;
-    }
-
-    private long itemsAmountOf(List<OrderItem> items, boolean isVipCustomer) {
-        long itemsAmount = 0;
-        for (OrderItem item : items) {
-            itemsAmount += item.price(isVipCustomer);
-        }
-        return itemsAmount;
+        return order.getItems().requiredStocks().stream()
+                .filter(stock -> inventoryService.hasStock(stock.productId(), stock.quantity()))
+                .collect(Collectors.toSet());
     }
 }
