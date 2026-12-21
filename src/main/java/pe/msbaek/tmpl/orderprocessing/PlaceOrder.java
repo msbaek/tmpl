@@ -50,13 +50,17 @@ public class PlaceOrder {
                 continue;
             }
             validItems.add(item);
+
             long itemPrice = item.product().price() * item.quantity();
+
             if (item.product().category().equals("ELECTRONICS") && item.quantity() > 2) {
                 itemPrice = itemPrice * 90 / 100;
             }
+
             if (item.product().onSale() && !isVipCustomer) {
                 itemPrice = itemPrice * 95 / 100;
             }
+
             totalAmount += itemPrice;
         }
 
@@ -74,7 +78,6 @@ public class PlaceOrder {
         order.setOrderDate(orderDate);
 
         PaymentResult paymentResult = paymentService.processPayment(customer.paymentMethod(), order.getTotalAmount());
-
         if (!paymentResult.success()) {
             return new PlaceOrderResult(false, "결제에 실패했습니다");
         }
