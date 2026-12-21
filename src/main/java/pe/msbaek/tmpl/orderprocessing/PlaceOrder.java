@@ -49,7 +49,6 @@ public class PlaceOrder {
         boolean isVipCustomer = customer.orderHistory().size() > VIP_PAST_ORDERS_THRESHOLD;
         int discountRate = isVipCustomer ? VIP_DISCOUNT_RATE : 0;
 
-        // stock check
         List<OrderItem> validItems = new ArrayList<>();
         for (OrderItem item : order.getItems()) {
             // Only the items the stock covers are placed; the others are left out of the order amount.
@@ -59,20 +58,17 @@ public class PlaceOrder {
             validItems.add(item);
         }
 
-        // price calculation
         long itemsAmount = 0;
         for (OrderItem item : validItems) {
             long basePrice = item.product().price() * item.quantity();
 
-            // Bulk electronics discount: 10% off when more than 2 of the product are ordered.
             boolean isBulkElectronics = item.product().category().equals(ELECTRONICS)
                     && item.quantity() > BULK_ELECTRONICS_QUANTITY_THRESHOLD;
             long priceAfterBulkDiscount = isBulkElectronics
                     ? basePrice * (100 - BULK_ELECTRONICS_DISCOUNT_RATE) / 100
                     : basePrice;
 
-            // Sale discount: 5% off, applied to the price after the bulk electronics discount.
-            // A VIP already gets the 15% customer discount, so the sale discount is not added.
+            // A VIP already gets the customer discount, so the sale discount is not added.
             boolean getsSaleDiscount = item.product().onSale() && !isVipCustomer;
             long priceAfterSaleDiscount = getsSaleDiscount
                     ? priceAfterBulkDiscount * (100 - SALE_DISCOUNT_RATE) / 100
@@ -82,19 +78,17 @@ public class PlaceOrder {
         }
 
         // The shipping cost is decided by the items amount before the customer discount.
-        // Free: above 100,000 won, in Korea, outside Seoul.
         boolean isKorea = customer.address().country().equals(KOREA);
         boolean isOutsideSeoul = !customer.address().city().equals(SEOUL);
         boolean qualifiesForFreeShipping = itemsAmount > FREE_SHIPPING_AMOUNT_THRESHOLD
-                && isKorea && isOutsideSeoul && validItems.size() > 0;
+                && isKorea && isOutsideSeoul;
         long shippingCost = qualifiesForFreeShipping ? 0 : SHIPPING_COST;
 
         // The customer discount applies to the items amount only, not to the shipping cost.
         long discountedItemsAmount = itemsAmount * (100 - discountRate) / 100;
         order.setTotalAmount(discountedItemsAmount + shippingCost);
         order.setStatus(OrderStatus.CONFIRMED);
-        LocalDateTime orderDate = LocalDateTime.now(clock);
-        order.setOrderDate(orderDate);
+        order.setOrderDate(LocalDateTime.now(clock));
 
         PaymentResult paymentResult = paymentService.processPayment(customer.paymentMethod(), order.getTotalAmount());
         if (!paymentResult.success()) {
@@ -102,12 +96,7 @@ public class PlaceOrder {
         }
 
         String trackingNumber = shippingService.createShipment(order, customer.address());
-
-        // send email
-        String customerEmail = customer.email();
-        emailService.send(customerEmail, "주문이 확정되었습니다: " + order.getId());
-
-        // logging
+        emailService.send(customer.email(), "주문이 확정되었습니다: " + order.getId());
         log.info("Order placed: {} for {}", order.getId(), customer.name());
 
         return new PlaceOrderResult(true, trackingNumber);
