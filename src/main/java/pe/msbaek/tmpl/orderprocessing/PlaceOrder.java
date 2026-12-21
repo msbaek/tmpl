@@ -46,6 +46,7 @@ public class PlaceOrder {
         List<OrderItem> validItems = new ArrayList<>();
         long totalAmount = 0;
         for (OrderItem item : order.getItems()) {
+            // Only the items the stock covers are placed; the others are left out of the order amount.
             if (!inventoryService.hasStock(item.product().id(), item.quantity())) {
                 continue;
             }
@@ -53,10 +54,13 @@ public class PlaceOrder {
 
             long itemPrice = item.product().price() * item.quantity();
 
+            // Bulk electronics discount: 10% off when more than 2 of the product are ordered.
             if (item.product().category().equals("ELECTRONICS") && item.quantity() > 2) {
                 itemPrice = itemPrice * 90 / 100;
             }
 
+            // Sale discount: 5% off, applied to the price after the bulk electronics discount.
+            // A VIP already gets the 15% customer discount, so the sale discount is not added.
             if (item.product().onSale() && !isVipCustomer) {
                 itemPrice = itemPrice * 95 / 100;
             }
@@ -64,6 +68,8 @@ public class PlaceOrder {
             totalAmount += itemPrice;
         }
 
+        // The shipping cost is decided by the items amount before the customer discount.
+        // Free: above 100,000 won, in Korea, outside Seoul.
         long shippingCost;
         if (totalAmount > 100000 && customer.address().country().equals("KOREA")
                 && !customer.address().city().equals("SEOUL") && validItems.size() > 0) {
@@ -72,6 +78,7 @@ public class PlaceOrder {
             shippingCost = 10000;
         }
 
+        // The customer discount applies to the items amount only, not to the shipping cost.
         order.setTotalAmount(totalAmount * (100 - discountRate) / 100 + shippingCost);
         order.setStatus(OrderStatus.CONFIRMED);
         LocalDateTime orderDate = LocalDateTime.now(clock);
