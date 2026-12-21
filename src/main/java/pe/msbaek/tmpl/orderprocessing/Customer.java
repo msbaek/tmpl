@@ -16,4 +16,9 @@ public record Customer(String name, String email, List<Long> orderHistory, Addre
     public int discountRate() {
         return isVip() ? VIP_DISCOUNT_RATE : 0;
     }
+
+    /// The cost of shipping items of the given amount to this customer.
+    public long shippingCostFor(long itemsAmount) {
+        return address.shippingCostFor(itemsAmount);
+    }
 }

@@ -37,7 +37,7 @@ public class PlaceOrder {
         List<OrderItem> validItems = itemsInStock(order);
         long itemsAmount = itemsAmountOf(validItems, isVipCustomer);
         // The shipping cost is decided by the items amount before the customer discount.
-        long shippingCost = customer.address().shippingCostFor(itemsAmount);
+        long shippingCost = customer.shippingCostFor(itemsAmount);
 
         // The customer discount applies to the items amount only, not to the shipping cost.
         long discountedItemsAmount = itemsAmount * (100 - customer.discountRate()) / 100;
