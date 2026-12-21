@@ -14,11 +14,6 @@ public class PlaceOrder {
 
     private static final Logger log = LoggerFactory.getLogger(PlaceOrder.class);
 
-    private static final String KOREA = "KOREA";
-    private static final String SEOUL = "SEOUL";
-    private static final long FREE_SHIPPING_AMOUNT_THRESHOLD = 100_000;
-    private static final long SHIPPING_COST = 10_000;
-
     private final InventoryService inventoryService;
     private final PaymentService paymentService;
     private final ShippingService shippingService;
@@ -42,7 +37,7 @@ public class PlaceOrder {
         List<OrderItem> validItems = itemsInStock(order);
         long itemsAmount = itemsAmountOf(validItems, isVipCustomer);
         // The shipping cost is decided by the items amount before the customer discount.
-        long shippingCost = shippingCostOf(itemsAmount, customer.address());
+        long shippingCost = customer.address().shippingCostFor(itemsAmount);
 
         // The customer discount applies to the items amount only, not to the shipping cost.
         long discountedItemsAmount = itemsAmount * (100 - customer.discountRate()) / 100;
@@ -80,13 +75,5 @@ public class PlaceOrder {
             itemsAmount += item.price(isVipCustomer);
         }
         return itemsAmount;
-    }
-
-    private long shippingCostOf(long itemsAmount, Address address) {
-        boolean isKorea = address.country().equals(KOREA);
-        boolean isOutsideSeoul = !address.city().equals(SEOUL);
-        boolean qualifiesForFreeShipping = itemsAmount > FREE_SHIPPING_AMOUNT_THRESHOLD
-                && isKorea && isOutsideSeoul;
-        return qualifiesForFreeShipping ? 0 : SHIPPING_COST;
     }
 }
