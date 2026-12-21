@@ -14,11 +14,6 @@ public class PlaceOrder {
 
     private static final Logger log = LoggerFactory.getLogger(PlaceOrder.class);
 
-    private static final String ELECTRONICS = "ELECTRONICS";
-    private static final int BULK_ELECTRONICS_QUANTITY_THRESHOLD = 2;
-    private static final int BULK_ELECTRONICS_DISCOUNT_RATE = 10;
-    private static final int SALE_DISCOUNT_RATE = 5;
-
     private static final String KOREA = "KOREA";
     private static final String SEOUL = "SEOUL";
     private static final long FREE_SHIPPING_AMOUNT_THRESHOLD = 100_000;
@@ -82,25 +77,9 @@ public class PlaceOrder {
     private long itemsAmountOf(List<OrderItem> items, boolean isVipCustomer) {
         long itemsAmount = 0;
         for (OrderItem item : items) {
-            itemsAmount += priceOf(item, isVipCustomer);
+            itemsAmount += item.price(isVipCustomer);
         }
         return itemsAmount;
-    }
-
-    private long priceOf(OrderItem item, boolean isVipCustomer) {
-        long basePrice = item.product().price() * item.quantity();
-
-        boolean isBulkElectronics = item.product().category().equals(ELECTRONICS)
-                && item.quantity() > BULK_ELECTRONICS_QUANTITY_THRESHOLD;
-        long priceAfterBulkDiscount = isBulkElectronics
-                ? basePrice * (100 - BULK_ELECTRONICS_DISCOUNT_RATE) / 100
-                : basePrice;
-
-        // A VIP already gets the customer discount, so the sale discount is not added.
-        boolean getsSaleDiscount = item.product().onSale() && !isVipCustomer;
-        return getsSaleDiscount
-                ? priceAfterBulkDiscount * (100 - SALE_DISCOUNT_RATE) / 100
-                : priceAfterBulkDiscount;
     }
 
     private long shippingCostOf(long itemsAmount, Address address) {
