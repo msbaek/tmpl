@@ -46,14 +46,8 @@ public class PlaceOrder {
         if (order == null) throw new IllegalArgumentException("주문이 null입니다");
         if (customer == null) throw new IllegalArgumentException("고객이 null입니다");
 
-        boolean isVipCustomer = false;
-        if (customer.orderHistory().size() > VIP_PAST_ORDERS_THRESHOLD) {
-            isVipCustomer = true;
-        }
-        int discountRate = 0;
-        if (isVipCustomer) {
-            discountRate = VIP_DISCOUNT_RATE;
-        }
+        boolean isVipCustomer = customer.orderHistory().size() > VIP_PAST_ORDERS_THRESHOLD;
+        int discountRate = isVipCustomer ? VIP_DISCOUNT_RATE : 0;
 
         // stock check and price calculation
         List<OrderItem> validItems = new ArrayList<>();
@@ -65,23 +59,23 @@ public class PlaceOrder {
             }
             validItems.add(item);
 
-            long itemPrice = item.product().price() * item.quantity();
+            long basePrice = item.product().price() * item.quantity();
 
             // Bulk electronics discount: 10% off when more than 2 of the product are ordered.
             boolean isBulkElectronics = item.product().category().equals(ELECTRONICS)
                     && item.quantity() > BULK_ELECTRONICS_QUANTITY_THRESHOLD;
-            if (isBulkElectronics) {
-                itemPrice = itemPrice * (100 - BULK_ELECTRONICS_DISCOUNT_RATE) / 100;
-            }
+            long priceAfterBulkDiscount = isBulkElectronics
+                    ? basePrice * (100 - BULK_ELECTRONICS_DISCOUNT_RATE) / 100
+                    : basePrice;
 
             // Sale discount: 5% off, applied to the price after the bulk electronics discount.
             // A VIP already gets the 15% customer discount, so the sale discount is not added.
             boolean getsSaleDiscount = item.product().onSale() && !isVipCustomer;
-            if (getsSaleDiscount) {
-                itemPrice = itemPrice * (100 - SALE_DISCOUNT_RATE) / 100;
-            }
+            long priceAfterSaleDiscount = getsSaleDiscount
+                    ? priceAfterBulkDiscount * (100 - SALE_DISCOUNT_RATE) / 100
+                    : priceAfterBulkDiscount;
 
-            itemsAmount += itemPrice;
+            itemsAmount += priceAfterSaleDiscount;
         }
 
         // The shipping cost is decided by the items amount before the customer discount.
@@ -90,12 +84,7 @@ public class PlaceOrder {
         boolean isOutsideSeoul = !customer.address().city().equals(SEOUL);
         boolean qualifiesForFreeShipping = itemsAmount > FREE_SHIPPING_AMOUNT_THRESHOLD
                 && isKorea && isOutsideSeoul && validItems.size() > 0;
-        long shippingCost;
-        if (qualifiesForFreeShipping) {
-            shippingCost = 0;
-        } else {
-            shippingCost = SHIPPING_COST;
-        }
+        long shippingCost = qualifiesForFreeShipping ? 0 : SHIPPING_COST;
 
         // The customer discount applies to the items amount only, not to the shipping cost.
         long discountedItemsAmount = itemsAmount * (100 - discountRate) / 100;
