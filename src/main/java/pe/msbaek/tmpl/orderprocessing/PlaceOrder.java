@@ -35,16 +35,7 @@ public class PlaceOrder {
 
         Set<RequiredStock> coveredStocks = stocksCoveredByInventory(order);
 
-        // Only the items the stock covers are placed; the others are left out of the order amount.
-        long itemsAmount = order.getItems().coveredBy(coveredStocks).amount(customer.isVip());
-        // The shipping cost is decided by the items amount before the customer discount.
-        long shippingCost = customer.shippingCostFor(itemsAmount);
-
-        // The customer discount applies to the items amount only, not to the shipping cost.
-        long discountedItemsAmount = itemsAmount * (100 - customer.discountRate()) / 100;
-        order.setTotalAmount(discountedItemsAmount + shippingCost);
-        order.setStatus(OrderStatus.CONFIRMED);
-        order.setOrderDate(LocalDateTime.now(clock));
+        order.confirm(coveredStocks, customer, LocalDateTime.now(clock));
 
         PaymentResult paymentResult = paymentService.processPayment(customer.paymentMethod(), order.getTotalAmount());
         if (!paymentResult.success()) {
@@ -59,7 +50,7 @@ public class PlaceOrder {
     }
 
     private Set<RequiredStock> stocksCoveredByInventory(Order order) {
-        return order.getItems().requiredStocks().stream()
+        return order.requiredStocks().stream()
                 .filter(stock -> inventoryService.hasStock(stock.productId(), stock.quantity()))
                 .collect(Collectors.toSet());
     }
