@@ -46,46 +46,14 @@ public class PlaceOrder {
         if (order == null) throw new IllegalArgumentException("주문이 null입니다");
         if (customer == null) throw new IllegalArgumentException("고객이 null입니다");
 
-        boolean isVipCustomer = customer.orderHistory().size() > VIP_PAST_ORDERS_THRESHOLD;
-        int discountRate = isVipCustomer ? VIP_DISCOUNT_RATE : 0;
-
-        List<OrderItem> validItems = new ArrayList<>();
-        for (OrderItem item : order.getItems()) {
-            // Only the items the stock covers are placed; the others are left out of the order amount.
-            if (!inventoryService.hasStock(item.product().id(), item.quantity())) {
-                continue;
-            }
-            validItems.add(item);
-        }
-
-        long itemsAmount = 0;
-        for (OrderItem item : validItems) {
-            long basePrice = item.product().price() * item.quantity();
-
-            boolean isBulkElectronics = item.product().category().equals(ELECTRONICS)
-                    && item.quantity() > BULK_ELECTRONICS_QUANTITY_THRESHOLD;
-            long priceAfterBulkDiscount = isBulkElectronics
-                    ? basePrice * (100 - BULK_ELECTRONICS_DISCOUNT_RATE) / 100
-                    : basePrice;
-
-            // A VIP already gets the customer discount, so the sale discount is not added.
-            boolean getsSaleDiscount = item.product().onSale() && !isVipCustomer;
-            long priceAfterSaleDiscount = getsSaleDiscount
-                    ? priceAfterBulkDiscount * (100 - SALE_DISCOUNT_RATE) / 100
-                    : priceAfterBulkDiscount;
-
-            itemsAmount += priceAfterSaleDiscount;
-        }
-
+        boolean isVipCustomer = isVip(customer);
+        List<OrderItem> validItems = itemsInStock(order);
+        long itemsAmount = itemsAmountOf(validItems, isVipCustomer);
         // The shipping cost is decided by the items amount before the customer discount.
-        boolean isKorea = customer.address().country().equals(KOREA);
-        boolean isOutsideSeoul = !customer.address().city().equals(SEOUL);
-        boolean qualifiesForFreeShipping = itemsAmount > FREE_SHIPPING_AMOUNT_THRESHOLD
-                && isKorea && isOutsideSeoul;
-        long shippingCost = qualifiesForFreeShipping ? 0 : SHIPPING_COST;
+        long shippingCost = shippingCostOf(itemsAmount, customer.address());
 
         // The customer discount applies to the items amount only, not to the shipping cost.
-        long discountedItemsAmount = itemsAmount * (100 - discountRate) / 100;
+        long discountedItemsAmount = itemsAmount * (100 - discountRateOf(customer)) / 100;
         order.setTotalAmount(discountedItemsAmount + shippingCost);
         order.setStatus(OrderStatus.CONFIRMED);
         order.setOrderDate(LocalDateTime.now(clock));
@@ -100,5 +68,57 @@ public class PlaceOrder {
         log.info("Order placed: {} for {}", order.getId(), customer.name());
 
         return new PlaceOrderResult(true, trackingNumber);
+    }
+
+    private boolean isVip(Customer customer) {
+        return customer.orderHistory().size() > VIP_PAST_ORDERS_THRESHOLD;
+    }
+
+    private int discountRateOf(Customer customer) {
+        return isVip(customer) ? VIP_DISCOUNT_RATE : 0;
+    }
+
+    /// Only the items the stock covers are placed; the others are left out of the order amount.
+    private List<OrderItem> itemsInStock(Order order) {
+        List<OrderItem> validItems = new ArrayList<>();
+        for (OrderItem item : order.getItems()) {
+            if (!inventoryService.hasStock(item.product().id(), item.quantity())) {
+                continue;
+            }
+            validItems.add(item);
+        }
+        return validItems;
+    }
+
+    private long itemsAmountOf(List<OrderItem> items, boolean isVipCustomer) {
+        long itemsAmount = 0;
+        for (OrderItem item : items) {
+            itemsAmount += priceOf(item, isVipCustomer);
+        }
+        return itemsAmount;
+    }
+
+    private long priceOf(OrderItem item, boolean isVipCustomer) {
+        long basePrice = item.product().price() * item.quantity();
+
+        boolean isBulkElectronics = item.product().category().equals(ELECTRONICS)
+                && item.quantity() > BULK_ELECTRONICS_QUANTITY_THRESHOLD;
+        long priceAfterBulkDiscount = isBulkElectronics
+                ? basePrice * (100 - BULK_ELECTRONICS_DISCOUNT_RATE) / 100
+                : basePrice;
+
+        // A VIP already gets the customer discount, so the sale discount is not added.
+        boolean getsSaleDiscount = item.product().onSale() && !isVipCustomer;
+        return getsSaleDiscount
+                ? priceAfterBulkDiscount * (100 - SALE_DISCOUNT_RATE) / 100
+                : priceAfterBulkDiscount;
+    }
+
+    private long shippingCostOf(long itemsAmount, Address address) {
+        boolean isKorea = address.country().equals(KOREA);
+        boolean isOutsideSeoul = !address.city().equals(SEOUL);
+        boolean qualifiesForFreeShipping = itemsAmount > FREE_SHIPPING_AMOUNT_THRESHOLD
+                && isKorea && isOutsideSeoul;
+        return qualifiesForFreeShipping ? 0 : SHIPPING_COST;
     }
 }
